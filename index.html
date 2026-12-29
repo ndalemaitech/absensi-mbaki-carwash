@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0369a1" />
+  <meta name="description" content="Aplikasi absensi karyawan Mbaki Carwash" />
+  <title>Absensi Mbaki Carwash</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ============ LAYAR: LOADING ============ -->
+  <section id="layar-loading" class="layar aktif">
+    <div class="tengah">
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="teks-sedang">Sebentar ya...</p>
+    </div>
+  </section>
+
+  <!-- ============ LAYAR: SETUP / DAFTAR DEVICE ============ -->
+  <section id="layar-setup" class="layar">
+    <div class="konten-setup">
+      <img src="icons/logo-mbaki.webp" alt="Mbaki Carwash" class="logo-setup" width="1290" height="752" />
+      <h1>Absensi Karyawan</h1>
+
+      <!-- Langkah 1: pilih nama -->
+      <div id="setup-pilih-nama">
+        <label for="pilih-nama" class="label-besar">Siapa nama Anda?</label>
+        <select id="pilih-nama" class="select-besar">
+          <option value="">-- Pilih nama --</option>
+        </select>
+        <button id="btn-lanjut-nama" class="btn btn-utama" disabled>LANJUT</button>
+        <p class="info-setup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+          <span>Pengaturan ini cukup <strong>sekali saja</strong>. Setelah pilih nama dan buat PIN, HP ini langsung siap dipakai absen setiap hari — tanpa PIN lagi.</span>
+        </p>
+      </div>
+
+      <!-- Langkah 2: PIN -->
+      <div id="setup-pin" class="tersembunyi">
+        <p id="pin-nama-terpilih" class="teks-sedang"></p>
+        <p id="pin-instruksi" class="label-besar">Masukkan PIN Anda</p>
+        <div id="pin-dots" class="pin-dots" aria-label="PIN">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <p id="pin-error" class="teks-error" role="alert"></p>
+        <div class="keypad" id="keypad">
+          <button class="btn-angka" data-angka="1">1</button>
+          <button class="btn-angka" data-angka="2">2</button>
+          <button class="btn-angka" data-angka="3">3</button>
+          <button class="btn-angka" data-angka="4">4</button>
+          <button class="btn-angka" data-angka="5">5</button>
+          <button class="btn-angka" data-angka="6">6</button>
+          <button class="btn-angka" data-angka="7">7</button>
+          <button class="btn-angka" data-angka="8">8</button>
+          <button class="btn-angka" data-angka="9">9</button>
+          <button class="btn-angka btn-kembali" id="btn-pin-kembali" aria-label="Kembali">&#8592;</button>
+          <button class="btn-angka" data-angka="0">0</button>
+          <button class="btn-angka btn-hapus" id="btn-pin-hapus" aria-label="Hapus">&#9003;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LAYAR: UTAMA (ABSEN) ============ -->
+  <section id="layar-absen" class="layar">
+    <header class="header-app header-absen">
+      <div>
+        <p class="sapaan">Halo,</p>
+        <p id="nama-karyawan" class="nama-besar"></p>
+        <p id="tanggal-hari-ini" class="tanggal-hari-ini"></p>
+      </div>
+      <button id="btn-refresh-absen" class="btn-icon-header" aria-label="Muat ulang">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 4v6h-6" />
+        </svg>
+      </button>
+    </header>
+
+    <div class="area-absen">
+      <!-- Tombol Masuk & Pulang (data-tipe + peta warna terpusat di CSS/JS).
+           Cuti/Sakit/Izin lewat form "Ajukan Izin" di bawah, butuh persetujuan
+           Owner sebelum tercatat resmi di kalender. -->
+      <p id="status-absen" class="status-absen"></p>
+      <div class="grid-tombol-absen">
+        <button id="btn-absen-masuk" class="tombol-absen tombol-masuk" data-tipe="MASUK">
+          <svg class="ikon-tombol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg>
+          <span class="label-tombol">MASUK</span>
+          <span class="cek-tombol" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
+          </span>
+        </button>
+        <button id="btn-absen-pulang" class="tombol-absen tombol-pulang" data-tipe="PULANG" disabled>
+          <svg class="ikon-tombol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <path d="M16 17l5-5-5-5" />
+            <path d="M21 12H9" />
+          </svg>
+          <span class="label-tombol">PULANG</span>
+          <span class="cek-tombol" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
+          </span>
+        </button>
+      </div>
+
+      <button id="btn-buka-ajukan-izin" class="btn-ajukan-izin">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="7" width="18" height="13" rx="2" />
+          <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          <line x1="3" y1="13" x2="21" y2="13" />
+        </svg>
+        <span>Ajukan Izin<br /><small>Cuti / Sakit / Izin</small></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ============ LAYAR: SUKSES ABSEN ============ -->
+  <section id="layar-sukses" class="layar layar-sukses">
+    <div class="tengah">
+      <div class="lingkaran-sukses" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 6L9 17l-5-5" />
+        </svg>
+      </div>
+      <h2 id="judul-sukses" class="judul-sukses">Absen Masuk Berhasil</h2>
+      <p id="tanggal-sukses" class="tanggal-sukses"></p>
+      <p id="jam-sukses" class="jam-sukses"></p>
+      <p id="lokasi-sukses" class="lokasi-sukses">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>
+        <span>Lokasi Anda sudah tercatat</span>
+      </p>
+      <button id="btn-sukses-ok" class="btn btn-utama">SELESAI</button>
+    </div>
+  </section>
+
+  <!-- ============ LAYAR: AJUKAN IZIN ============ -->
+  <section id="layar-ajukan-izin" class="layar">
+    <header class="header-app header-form">
+      <button id="btn-kembali-izin" class="btn-icon-header" aria-label="Kembali">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+      </button>
+      <div>
+        <p class="nama-besar">Ajukan Izin</p>
+        <p class="tanggal-hari-ini">Cuti, Sakit, atau Izin — perlu persetujuan Owner</p>
+      </div>
+    </header>
+    <div class="form-izin">
+      <label for="izin-tipe" class="label-besar">Jenis Izin</label>
+      <select id="izin-tipe" class="select-besar select-tipe-izin">
+        <option value="">-- Pilih jenis izin --</option>
+        <option value="CUTI">Cuti (maks. 2 hari)</option>
+        <option value="SAKIT">Sakit</option>
+        <option value="IZIN">Izin</option>
+      </select>
+      <p id="izin-kuota-info" class="izin-kuota-info tersembunyi"></p>
+
+      <label for="izin-tanggal-mulai" class="label-besar">Dari tanggal</label>
+      <input type="date" id="izin-tanggal-mulai" class="input-tanggal" />
+
+      <label for="izin-tanggal-selesai" class="label-besar">Sampai tanggal</label>
+      <input type="date" id="izin-tanggal-selesai" class="input-tanggal" />
+
+      <label for="izin-alasan" class="label-besar">Alasan</label>
+      <textarea id="izin-alasan" class="input-teks-area" rows="3" placeholder="Contoh: pulang kampung, demam, dll"></textarea>
+
+      <label class="label-besar">Lampiran foto (opsional)</label>
+      <div class="area-lampiran">
+        <button type="button" id="btn-pilih-foto" class="btn-pilih-foto">Ambil / Pilih Foto</button>
+        <input type="file" id="input-foto-izin" accept="image/*" class="tersembunyi" />
+        <img id="preview-foto-izin" class="preview-foto tersembunyi" alt="Pratinjau lampiran" />
+        <p id="foto-info" class="foto-info tersembunyi">✓ Foto sudah terpasang dan siap dikirim.</p>
+        <button type="button" id="btn-hapus-foto" class="btn-hapus-foto tersembunyi">Hapus foto</button>
+      </div>
+
+      <p id="izin-error" class="teks-error" role="alert"></p>
+      <button id="btn-kirim-izin" class="btn btn-utama">KIRIM PENGAJUAN</button>
+      <button id="btn-batal-izin" class="btn btn-batal-merah">Batal</button>
+    </div>
+  </section>
+
+  <!-- ============ LAYAR: PENGAJUAN SAYA ============ -->
+  <section id="layar-pengajuan-saya" class="layar">
+    <header class="header-app header-riwayat">
+      <p class="nama-besar">Pengajuan Saya</p>
+    </header>
+    <p id="pengajuan-pesan" class="pengajuan-pesan-sukses"></p>
+    <div id="daftar-pengajuan-saya" class="daftar-pengajuan"></div>
+    <p id="pengajuan-kosong" class="teks-sedang tersembunyi">Belum ada pengajuan.</p>
+  </section>
+
+  <!-- ============ LAYAR: KALENDER / RIWAYAT ============ -->
+  <section id="layar-riwayat" class="layar">
+    <header class="header-app header-riwayat">
+      <p class="nama-besar">Riwayat Absen</p>
+    </header>
+    <div class="kalender">
+      <div class="kalender-nav">
+        <button id="btn-bulan-prev" class="btn-panah" aria-label="Bulan sebelumnya">&#8249;</button>
+        <p id="label-bulan" class="label-bulan"></p>
+        <button id="btn-bulan-next" class="btn-panah" aria-label="Bulan berikutnya">&#8250;</button>
+      </div>
+      <div class="kalender-hari">
+        <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+      </div>
+      <div id="kalender-grid" class="kalender-grid"></div>
+      <div class="legenda">
+        <span class="legenda-item"><span class="kotak-legenda kotak-masuk"></span> Masuk</span>
+        <span class="legenda-item"><span class="kotak-legenda kotak-pulang"></span> Pulang</span>
+        <span class="legenda-item"><span class="kotak-legenda kotak-cuti"></span> Cuti</span>
+        <span class="legenda-item"><span class="kotak-legenda kotak-sakit"></span> Sakit</span>
+        <span class="legenda-item"><span class="kotak-legenda kotak-izin"></span> Izin</span>
+        <span class="legenda-item"><span class="kotak-legenda"></span> Tidak ada catatan</span>
+      </div>
+      <p id="riwayat-error" class="teks-error" role="alert"></p>
+    </div>
+  </section>
+
+  <!-- ============ NAVIGASI BAWAH ============ -->
+  <nav id="nav-bawah" class="nav-bawah tersembunyi">
+    <button id="nav-absen" class="nav-item aktif">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+      </svg>
+      <span>Absen</span>
+    </button>
+    <button id="nav-pengajuan" class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><line x1="3" y1="13" x2="21" y2="13" />
+      </svg>
+      <span>Pengajuan</span>
+    </button>
+    <button id="nav-riwayat" class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
+      </svg>
+      <span>Riwayat</span>
+    </button>
+  </nav>
+
+  <!-- Modal konfirmasi sebelum absen dikirim (khusus Masuk/Pulang —
+       Ajukan Izin punya alur konfirmasi sendiri di layarnya sendiri) -->
+  <div id="modal-konfirmasi" class="overlay tersembunyi" role="dialog" aria-modal="true" aria-labelledby="judul-konfirmasi">
+    <div id="kartu-konfirmasi" class="kartu-konfirmasi kartu-konfirmasi-masuk">
+      <p id="judul-konfirmasi" class="judul-konfirmasi">Absen masuk sekarang?</p>
+      <p id="jam-konfirmasi" class="jam-konfirmasi" aria-live="polite"></p>
+      <button id="btn-konfirmasi-ya" class="btn btn-utama">YA, ABSEN SEKARANG</button>
+      <button id="btn-konfirmasi-batal" class="btn btn-batal">BATAL</button>
+    </div>
+  </div>
+
+  <!-- Overlay proses (ambil GPS / kirim data) -->
+  <div id="overlay-proses" class="overlay tersembunyi">
+    <div class="spinner-wrap" aria-hidden="true">
+      <span class="gelombang"></span>
+      <span class="gelombang gelombang-2"></span>
+      <div class="spinner"></div>
+    </div>
+    <p id="overlay-teks" class="teks-sedang">Mencari lokasi...</p>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

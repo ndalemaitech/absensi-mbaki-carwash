@@ -1,0 +1,593 @@
+/* Dashboard Admin — Absensi Mbaki Carwash.
+   Reuse variabel warna & reset dari ../css/style.css (di-load duluan di
+   admin/index.html). File ini cuma nambah layout khusus dashboard —
+   desktop-friendly (bukan mobile-first spt app karyawan), krn admin lebih
+   sering dipakai dari laptop untuk rekap. */
+
+.admin-body {
+  font-size: 16px;
+  background: var(--latar);
+}
+
+.admin-layar {
+  display: none;
+  min-height: 100vh;
+  padding: 16px 14px 60px;
+}
+
+@media (min-width: 700px) {
+  .admin-layar {
+    padding: 24px 20px 60px;
+  }
+}
+
+.admin-layar-aktif {
+  display: block;
+}
+
+/* ---- Login ---- */
+
+.admin-kartu-login {
+  max-width: 380px;
+  margin: 10vh auto 0;
+  background: var(--putih);
+  border-radius: var(--radius);
+  border: 2px solid var(--abu-border);
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: center;
+}
+
+.admin-logo-login {
+  align-self: center;
+}
+
+.admin-judul-app {
+  font-size: 22px;
+  color: var(--utama-gelap);
+  margin-bottom: 8px;
+}
+
+.admin-input-pin {
+  width: 100%;
+  font-size: 28px;
+  letter-spacing: 10px;
+  text-align: center;
+  padding: 14px;
+  border-radius: var(--radius);
+  border: 2px solid var(--abu-border);
+}
+
+.admin-input-pin-kecil {
+  font-size: 20px;
+  letter-spacing: 6px;
+  padding: 10px;
+  max-width: 200px;
+}
+
+/* ---- Dashboard shell ---- */
+
+.admin-header {
+  margin: -16px -14px 16px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--latar);
+  border-bottom: 1px solid var(--abu-border);
+}
+
+.admin-header > div:first-child {
+  min-width: 0;
+}
+
+.admin-header > div:first-child p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 700px) {
+  .admin-header {
+    margin: -24px -20px 18px;
+    padding: 16px 20px;
+  }
+}
+
+.admin-sapaan {
+  font-size: 15px;
+  color: var(--teks-redup);
+}
+
+.admin-role-badge {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--utama-gelap);
+  background: var(--utama-muda);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.admin-header-aksi {
+  display: flex;
+  gap: 10px;
+}
+
+.admin-nav-tab {
+  max-width: 1180px;
+  margin: 0 auto 20px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 2px 12px;
+}
+
+.admin-nav-tab::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 700px) {
+  .admin-nav-tab {
+    flex-wrap: wrap;
+    overflow: visible;
+    border-bottom: 2px solid var(--abu-border);
+    padding: 0 0 10px;
+  }
+}
+
+.admin-tab-item {
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: var(--putih);
+  border: 2px solid var(--abu-border);
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--teks-redup);
+}
+
+.admin-tab-item.aktif {
+  background: var(--utama);
+  border-color: var(--utama);
+  color: var(--putih);
+}
+
+.admin-tab-tersembunyi {
+  display: none !important;
+}
+
+.admin-tab-konten {
+  display: none;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.admin-tab-konten.aktif {
+  display: block;
+}
+
+.admin-judul-tab {
+  font-size: 20px;
+  color: var(--utama-gelap);
+  margin-bottom: 6px;
+}
+
+.admin-subjudul {
+  font-size: 17px;
+  color: var(--utama-gelap);
+  margin: 22px 0 10px;
+}
+
+.admin-keterangan {
+  font-size: 14px;
+  color: var(--teks-redup);
+  margin-bottom: 16px;
+  max-width: 640px;
+}
+
+.admin-placeholder {
+  background: var(--putih);
+  border: 2px dashed var(--abu-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  color: var(--teks-redup);
+  font-size: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-kosong {
+  background: var(--utama-muda);
+  color: var(--utama-gelap);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+/* ---- Tabel ---- */
+/* Desktop (>=700px): tabel biasa. Mobile (<700px): tiap <tr> jadi kartu
+   berdiri sendiri, tiap <td> jadi baris "label: value" — label diambil dari
+   atribut data-label yang di-set admin.js saat render (lihat CATATAN-DATA-LABEL
+   di README). Struktur <table><tr><td> TIDAK berubah sama sekali, jadi aman
+   utk e2e test (query tbody/tr/td tetap match) — murni transformasi CSS. */
+
+.admin-tabel-wrap {
+  overflow-x: auto;
+  background: var(--putih);
+  border-radius: var(--radius);
+  border: 2px solid var(--abu-border);
+}
+
+.admin-tabel {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.admin-tabel th,
+.admin-tabel td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--abu-border);
+  white-space: nowrap;
+}
+
+.admin-tabel th {
+  background: var(--latar);
+  color: var(--teks-redup);
+  font-weight: 700;
+}
+
+.admin-tabel tbody tr:last-child td {
+  border-bottom: none;
+}
+
+@media screen and (max-width: 699px) {
+  .admin-tabel-wrap {
+    overflow-x: visible;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+  }
+
+  .admin-tabel,
+  .admin-tabel thead,
+  .admin-tabel tbody,
+  .admin-tabel tr {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-tabel thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .admin-tabel tbody tr {
+    background: var(--putih);
+    border: 2px solid var(--abu-border);
+    border-radius: var(--radius);
+    padding: 4px 14px;
+    margin-bottom: 12px;
+  }
+
+  .admin-tabel td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    white-space: normal;
+    text-align: right;
+  }
+
+  .admin-tabel td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--teks-redup);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  /* Sel tanpa label (kolom aksi/tombol) → full width, tombol rata kanan. */
+  .admin-tabel td:not([data-label]) {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .admin-td-alasan {
+    text-align: left !important;
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+}
+
+/* Cetak/Simpan PDF Rekap selalu pakai layout tabel asli meski browser mobile
+   sedang lebar sempit — media query kartu di atas dibatasi "screen and", jadi
+   di "print" otomatis tidak match & tabel balik ke layout <table> normal.
+   Detail rapiin spasi cetak ada di blok @media print bagian bawah (dekat
+   .admin-rekap-export). */
+
+/* ---- Kontrol kecil ---- */
+
+.admin-btn-kecil {
+  background: var(--utama);
+  color: var(--putih);
+  border-radius: 8px;
+  padding: 7px 14px;
+  min-height: 36px;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+@media (max-width: 699px) {
+  .admin-btn-kecil {
+    min-height: 40px;
+    padding: 8px 16px;
+  }
+}
+
+.admin-btn-kecil:active {
+  background: var(--utama-tua);
+}
+
+.admin-btn-reset-pin {
+  background: var(--putih);
+  color: var(--teks-redup);
+  border: 2px solid var(--abu-border);
+}
+
+/* Aksi destruktif (Tolak pengajuan, Nonaktifkan admin) → merah. Aksi
+   pemulihan (Aktifkan kembali) tetap biru default .admin-btn-kecil. */
+.admin-btn-tolak,
+.admin-btn-toggle-merah {
+  background: var(--merah);
+}
+
+.admin-btn-sekunder {
+  background: var(--putih);
+  color: var(--utama-gelap);
+  border: 2px solid var(--abu-border);
+}
+
+.admin-rekap-kontrol {
+  display: grid;
+  /* minmax(0, 1fr) bukan cuma "1fr" — kalau tidak, grid item (khususnya
+     input[type=date/month] bawaan iOS yg lebar minimalnya cukup besar) akan
+     memaksa kolom melebar melebihi lebar layar, bikin kartu ini "bertumpang
+     tindih" dgn konten di bawahnya. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+  background: var(--putih);
+  border: 2px solid var(--abu-border);
+  border-radius: var(--radius);
+  padding: 14px;
+  overflow: hidden;
+}
+
+.admin-rekap-kontrol label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--teks-redup);
+  margin-bottom: 4px;
+}
+
+/* iOS Safari kasih fill abu-abu native ke <input type=date/month> & <select>
+   (beda dari input teks biasa yg nurut CSS) kecuali appearance di-reset +
+   background di-set eksplisit — makanya sebelumnya semua kotak ini keliatan
+   "abu-abu flat" nggak nyambung sama kartu putih di sekitarnya. Bug ini
+   nggak kelihatan pas dicek di browser pane krn Chromium defaultnya sudah
+   putih; cuma muncul di WebKit/iOS asli. */
+.admin-rekap-kontrol input[type="month"],
+.admin-rekap-kontrol input[type="date"],
+.admin-rekap-kontrol select {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border-radius: 8px;
+  border: 2px solid var(--abu-border);
+  background: var(--putih);
+  color: var(--teks);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.admin-rekap-kontrol select {
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 18px;
+  padding-right: 34px;
+}
+
+.admin-rekap-kontrol span {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--teks-redup);
+  margin: -4px 0;
+}
+
+.admin-rekap-kontrol #admin-btn-muat-rekap {
+  width: 100%;
+  padding: 12px;
+  font-size: 15px;
+}
+
+@media (min-width: 700px) {
+  .admin-rekap-kontrol {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 0;
+    background: transparent;
+    border: none;
+  }
+
+  .admin-rekap-kontrol label {
+    margin-bottom: 0;
+  }
+
+  .admin-rekap-kontrol input[type="month"],
+  .admin-rekap-kontrol input[type="date"],
+  .admin-rekap-kontrol select {
+    width: auto;
+    padding: 8px 10px;
+  }
+
+  .admin-rekap-kontrol span {
+    display: inline;
+  }
+
+  .admin-rekap-kontrol #admin-btn-muat-rekap {
+    width: auto;
+    padding: 7px 14px;
+    font-size: 13px;
+  }
+}
+
+.admin-rekap-export {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.admin-rekap-export .admin-btn-kecil {
+  flex: 1;
+  text-align: center;
+}
+
+@media (min-width: 700px) {
+  .admin-rekap-export .admin-btn-kecil {
+    flex: none;
+  }
+}
+
+.admin-input-kuota {
+  width: 90px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 2px solid var(--abu-border);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+/* Cetak/Simpan PDF rekap — sembunyikan semuanya kecuali tabel rekap saat
+   mode cetak aktif (lihat window.print() di admin.js). Tanpa library PDF
+   eksternal: browser sendiri yang render "Simpan sebagai PDF" dari dialog
+   cetak sistem operasi. */
+@media print {
+  body.admin-mode-cetak .admin-header,
+  body.admin-mode-cetak .admin-nav-tab,
+  body.admin-mode-cetak .admin-judul-tab,
+  body.admin-mode-cetak .admin-keterangan,
+  body.admin-mode-cetak .admin-rekap-kontrol,
+  body.admin-mode-cetak .admin-rekap-export {
+    display: none !important;
+  }
+  body.admin-mode-cetak .admin-tab-konten:not(#admin-tab-rekap) {
+    display: none !important;
+  }
+  body.admin-mode-cetak .admin-tabel-wrap {
+    border: none;
+  }
+  /* Spasi cetak sedikit lebih lega + rata biar tidak mepet antar kolom. */
+  body.admin-mode-cetak .admin-tabel th,
+  body.admin-mode-cetak .admin-tabel td {
+    padding: 8px 18px;
+    font-size: 13px;
+  }
+}
+
+.admin-form-baris {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 699px) {
+  .admin-form-baris {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-form-baris #admin-btn-tambah-akun {
+    padding: 12px;
+    font-size: 15px;
+  }
+}
+
+.admin-input-teks {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 2px solid var(--abu-border);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+@media (min-width: 700px) {
+  .admin-input-teks {
+    width: auto;
+  }
+}
+
+.admin-form-vertikal {
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-form-vertikal label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--teks-redup);
+  margin-top: 8px;
+}
+
+.admin-td-alasan {
+  white-space: normal;
+  max-width: 220px;
+}
+
+.admin-teks-redup-kecil {
+  font-size: 12px;
+  color: var(--teks-redup);
+  font-style: italic;
+}
+
+/* Dropdown filter: ruang & ukuran panah supaya tidak menimpa teks */
+.admin-rekap-kontrol select {
+  padding-right: 34px;
+  background-size: 18px;
+  background-position: right 10px center;
+}
