@@ -9,8 +9,9 @@ Aplikasi absensi karyawan: PWA untuk HP karyawan, dashboard admin (`/admin/`), G
 
 ## Tampilan
 - `css/dasar.css` = warna, huruf, dan aturan bersama (karyawan + admin). `css/style.css` = karyawan, `admin/css/admin.css` = admin.
+- Latar semua halaman = dinding logo (biru gelap | merah bata). Warna status hanya dari logo: biru = lengkap, merah bata = sakit, emas = izin, biru gelap = cuti.
 - Layar Absen hanya menampilkan tombol yang bisa dipakai saat itu. Tombol yang `disabled` disembunyikan.
-- Huruf Barlow dimuat dari Google Fonts; tanpa internet memakai huruf bawaan HP.
+- Judul memakai Newsreader (bold dan bold italic), selain itu Montserrat. Keduanya dimuat dari Google Fonts; tanpa internet memakai huruf bawaan HP.
 - Tab "Hari ini" di dashboard dirangkai dari endpoint `riwayat` tiap karyawan.
 - Kolom dan filter divisi hanya muncul kalau ada karyawan yang divisinya diisi di Sheet.
 

@@ -1,45 +1,57 @@
 /* Dasar tampilan Mbaki Carwash — dipakai aplikasi karyawan & dashboard admin.
-   Warna diambil dari logo: dinding biru gelap + merah bata, cipratan air biru,
-   huruf "Car" emas. Huruf Barlow = gaya pelat mobil & rambu jalan. */
+   Dinding logo (biru gelap | merah bata) menjadi latar SEMUA halaman; isi
+   halaman berupa kartu putih di atasnya. Warna status juga hanya dari logo:
+   biru cipratan, merah bata, emas huruf "Car", biru gelap dinding. */
 
 :root {
-  --malam: #0b1730;        /* dinding kiri logo */
-  --malam-2: #16264a;
-  --bata: #a5341f;         /* dinding kanan logo */
-  --bata-tua: #7f2614;
-  --air: #0b6fb8;          /* biru utama, teks putih 5,2:1 */
-  --air-tua: #08538c;
-  --ciprat: #1488c8;
-  --air-muda: #e1f1fb;
-  --emas: #e3a54a;
-  --emas-muda: #fdf1dc;
-  --emas-teks: #7a4a06;
-  --latar: #f2f6fa;
+  --malam: #0a1836;
+  --malam-2: #17305f;
+  --bata: #b5311d;         /* teks putih 6,2:1 */
+  --bata-tua: #8c2212;
+  --air: #0a70bd;          /* teks putih 5,1:1 */
+  --air-tua: #07508a;
+  --ciprat: #1592dc;
+  --air-muda: #e2f1fc;
+  --emas: #edb04e;
+  --emas-muda: #fdf0d8;
+  --emas-teks: #744604;
+  --latar: #eaf1f8;        /* isian di dalam kartu */
   --putih: #ffffff;
-  --teks: #0f1f3d;
-  --redup: #4b5b75;
-  --garis: #d3dde8;
-  --salah: #c81e1e;
-  --salah-muda: #fdeaea;
-  --cuti: #0a7a5a;
-  --sakit: #6d3bd1;
-  --izin: #5b6779;
-  --huruf: 'Barlow', Roboto, 'Segoe UI', system-ui, sans-serif;
-  --angka: 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', var(--huruf);
-  --dinding: linear-gradient(104deg, var(--malam) 0 59.8%, var(--bata) 60%);
+  --teks: #0a1836;
+  --redup: #48597a;
+  --terang: #dfe8f7;       /* teks kedua di atas dinding */
+  --garis: #cfdcea;
+  --salah: #c0161c;
+  --salah-muda: #ffe9e6;
+  --sakit: var(--bata);
+  --izin: var(--emas);     /* pasangkan dengan teks --malam */
+  --cuti: var(--malam-2);
+  --kaca: rgba(7, 16, 38, .5);   /* panel tembus pandang di atas dinding */
+  --huruf: 'Montserrat', 'Segoe UI', system-ui, sans-serif;
+  --judul: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --r-kartu: 28px;
+  --r-isi: 20px;           /* isian & kotak kecil di dalam kartu */
+  --r-tombol: 999px;
+  --bayang: 0 12px 20px -8px rgba(4, 10, 26, .45);
+  --dinding:
+    radial-gradient(90% 60% at 12% 0%, rgba(21, 146, 220, .38), transparent 70%),
+    radial-gradient(80% 60% at 100% 100%, rgba(80, 10, 4, .5), transparent 75%),
+    linear-gradient(104deg, var(--malam) 0 59.8%, var(--bata) 60%);
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-body {
-  font-family: var(--huruf);
-  font-size: 17px;
-  line-height: 1.45;
+body { font-family: var(--huruf);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
   color: var(--teks);
-  background: var(--latar);
+  background: var(--malam);
   -webkit-text-size-adjust: 100%;
-  -webkit-tap-highlight-color: transparent;
-}
+  -webkit-tap-highlight-color: transparent; }
+
+/* Dinding diam di tempat, isi halaman bergulir di atasnya */
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--dinding); }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
@@ -49,7 +61,7 @@ button:disabled { cursor: default; }
 .tersembunyi { display: none !important; }
 .ikon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
-.teks-error { color: var(--salah); font-weight: 600; }
+.teks-error { background: var(--salah-muda); color: #951013; border-radius: var(--r-isi); padding: 12px 18px; font-weight: 600; }
 .teks-error:empty { display: none; }
 
 @keyframes putar { to { transform: rotate(360deg); } }

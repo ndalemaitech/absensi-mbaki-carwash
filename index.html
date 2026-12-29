@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b1730" />
+  <meta name="theme-color" content="#0a1836" />
   <meta name="description" content="Aplikasi absensi karyawan Mbaki Carwash" />
   <title>Absensi Mbaki Carwash</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700;800&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,700;1,6..72,700&display=swap" />
   <link rel="stylesheet" href="css/dasar.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -95,18 +95,18 @@
       </div>
     </header>
 
+    <div class="panel-absen">
     <div class="catatan-hari">
       <div id="catatan-masuk" class="catatan"><span class="catatan-label">Masuk</span><span id="jam-masuk" class="catatan-jam">Belum</span></div>
       <div id="catatan-pulang" class="catatan catatan-pulang"><span class="catatan-label">Pulang</span><span id="jam-pulang" class="catatan-jam">Belum</span></div>
     </div>
 
-    <div class="area-absen">
       <p id="pesan-absen" class="pesan-absen" role="alert"></p>
       <p id="status-absen" class="status-absen"></p>
       <button id="btn-absen-masuk" class="tombol-absen tombol-masuk"><svg class="ikon"><use href="#i-masuk" /></svg><span>Absen Masuk</span></button>
       <button id="btn-absen-pulang" class="tombol-absen tombol-pulang" disabled><svg class="ikon"><use href="#i-pulang" /></svg><span id="label-pulang">Absen Pulang</span></button>
-      <button id="btn-buka-ajukan-izin" class="tautan-izin"><svg class="ikon"><use href="#i-surat" /></svg><span><strong>Ajukan izin</strong><small>Kalau tidak bisa masuk kerja</small></span><svg class="ikon"><use href="#i-kanan" /></svg></button>
     </div>
+    <button id="btn-buka-ajukan-izin" class="tautan-izin"><svg class="ikon"><use href="#i-surat" /></svg><span><strong>Ajukan izin</strong><small>Kalau tidak bisa masuk</small></span><svg class="ikon"><use href="#i-kanan" /></svg></button>
   </section>
 
   <!-- ============ BERHASIL ============ -->
@@ -180,7 +180,7 @@
 
   <!-- ============ IZIN SAYA ============ -->
   <section id="layar-pengajuan-saya" class="layar layar-bernav">
-    <header class="kepala"><h1 class="judul">Izin saya</h1></header>
+    <header class="kepala"><h1 class="judul">Izin saya</h1><div class="ciprat-kepala" aria-hidden="true"><svg><use href="#g-ciprat" /></svg><svg class="ikon"><use href="#i-surat" /></svg></div></header>
     <div class="isi">
       <p id="pengajuan-pesan" class="pesan-sukses" role="status"></p>
       <button id="btn-ajukan-dari-daftar" class="btn btn-utama"><svg class="ikon"><use href="#i-tambah" /></svg>Ajukan izin baru</button>
@@ -191,7 +191,7 @@
 
   <!-- ============ RIWAYAT ============ -->
   <section id="layar-riwayat" class="layar layar-bernav">
-    <header class="kepala"><h1 class="judul">Riwayat absen</h1></header>
+    <header class="kepala"><h1 class="judul">Riwayat</h1><div class="ciprat-kepala" aria-hidden="true"><svg><use href="#g-ciprat" /></svg><svg class="ikon"><use href="#i-kalender" /></svg></div></header>
     <div class="isi">
       <div class="hitungan">
         <div><strong id="hitung-masuk">0</strong><span>Masuk</span></div>
