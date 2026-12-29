@@ -1,0 +1,60 @@
+/* Dasar tampilan Mbaki Carwash — dipakai aplikasi karyawan & dashboard admin.
+   Warna diambil dari logo: dinding biru gelap + merah bata, cipratan air biru,
+   huruf "Car" emas. Huruf Barlow = gaya pelat mobil & rambu jalan. */
+
+:root {
+  --malam: #0b1730;        /* dinding kiri logo */
+  --malam-2: #16264a;
+  --bata: #a5341f;         /* dinding kanan logo */
+  --bata-tua: #7f2614;
+  --air: #0b6fb8;          /* biru utama, teks putih 5,2:1 */
+  --air-tua: #08538c;
+  --ciprat: #1488c8;
+  --air-muda: #e1f1fb;
+  --emas: #e3a54a;
+  --emas-muda: #fdf1dc;
+  --emas-teks: #7a4a06;
+  --latar: #f2f6fa;
+  --putih: #ffffff;
+  --teks: #0f1f3d;
+  --redup: #4b5b75;
+  --garis: #d3dde8;
+  --salah: #c81e1e;
+  --salah-muda: #fdeaea;
+  --cuti: #0a7a5a;
+  --sakit: #6d3bd1;
+  --izin: #5b6779;
+  --huruf: 'Barlow', Roboto, 'Segoe UI', system-ui, sans-serif;
+  --angka: 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', var(--huruf);
+  --dinding: linear-gradient(104deg, var(--malam) 0 59.8%, var(--bata) 60%);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--huruf);
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--teks);
+  background: var(--latar);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--emas); outline-offset: 2px; }
+
+.tersembunyi { display: none !important; }
+.ikon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.teks-error { color: var(--salah); font-weight: 600; }
+.teks-error:empty { display: none; }
+
+@keyframes putar { to { transform: rotate(360deg); } }
+.berputar .ikon { animation: putar .5s linear; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

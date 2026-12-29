@@ -10,11 +10,12 @@
  */
 
 var AWALAN = 'absensi-mbaki-';
-var VERSI = AWALAN + 'v1';
+var VERSI = AWALAN + 'v2';
 
 var APP_SHELL = [
   './',
   './index.html',
+  './css/dasar.css',
   './css/style.css',
   './js/config.js',
   './js/app.js',

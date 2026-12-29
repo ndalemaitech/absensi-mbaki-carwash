@@ -104,6 +104,7 @@ function bukaHp(idKaryawan, nama) {
     });
   };
   win.navigator.geolocation = { getCurrentPosition: function (ok) { ok({ coords: { latitude: LAT, longitude: LNG } }); } };
+  win.scrollTo = function () { };
   win.eval(CONFIG_JS);
   win.eval(APP_JS);
   return win;
@@ -144,7 +145,7 @@ async function jalankan() {
     }
   }
   console.log('\n' + (total - gagal) + '/' + total + ' test e2e shift ' + (gagal ? 'GAGAL' : 'PASS'));
-  if (gagal) process.exit(1);
+  process.exit(gagal ? 1 : 0);
 }
 
 // ===================== SKENARIO API (Code.gs asli) =====================
@@ -301,7 +302,7 @@ test('Cuti disetujui hari ini tidak menghalangi menutup shift malam kemarin', fu
 
 // ===================== SKENARIO LAYAR HP (frontend asli) =====================
 
-test('HP 3 shift 07.02: tombol Pulang AKTIF, status "Masuk kemarin 22.58" → pulang sukses', async function () {
+test('HP 3 shift 07.02: tombol Pulang AKTIF, ada keterangan belum pulang → pulang sukses', async function () {
   jam('2026-10-19T22:58:23+07:00'); absen(SHIFT3, 'MASUK');
   jam('2026-10-20T07:02:00+07:00');
   var win = bukaHp(SHIFT3, 'Sari Wulandari');
@@ -309,15 +310,15 @@ test('HP 3 shift 07.02: tombol Pulang AKTIF, status "Masuk kemarin 22.58" → pu
   assert.ok(el(win, 'layar-absen').classList.contains('aktif'));
   assert.strictEqual(el(win, 'btn-absen-pulang').disabled, false, 'Pulang harus bisa ditekan');
   assert.strictEqual(el(win, 'btn-absen-masuk').disabled, false);
-  assert.ok(/Masuk kemarin 22\.58/.test(el(win, 'status-absen').textContent), el(win, 'status-absen').textContent);
+  assert.ok(/kemarin .*belum absen pulang/i.test(el(win, 'status-absen').textContent), el(win, 'status-absen').textContent);
   assert.strictEqual(await tekan(win, 'btn-absen-pulang'), true, 'layar sukses muncul');
   assert.strictEqual(el(win, 'btn-absen-pulang').disabled, true);
   assert.ok(el(win, 'btn-absen-pulang').classList.contains('selesai'));
-  assert.ok(/Pulang 07\.02/.test(el(win, 'status-absen').textContent));
-  // Buka ulang app (status dari server) → tetap tampil pasangan kemarin
+  assert.strictEqual(el(win, 'status-absen').textContent, ''); // sesi kemarin beres, hari ini belum absen
+  // Buka ulang app (status dari server) → tetap Pulang kemarin dianggap selesai
   var win2 = bukaHp(SHIFT3, 'Sari Wulandari');
   await tick(15);
-  assert.ok(/Masuk kemarin 22\.58 · Pulang 07\.02/.test(el(win2, 'status-absen').textContent), el(win2, 'status-absen').textContent);
+  assert.strictEqual(el(win2, 'btn-absen-pulang').disabled, true);
   assert.strictEqual(el(win2, 'btn-absen-masuk').disabled, false, 'malam nanti bisa masuk lagi');
 });
 
@@ -331,7 +332,7 @@ test('HP Shift 24 jam: pulang lalu masuk shift baru dari layar yang sama', async
   assert.strictEqual(await tekan(win, 'btn-absen-masuk'), true);
   assert.strictEqual(el(win, 'btn-absen-masuk').disabled, true);
   assert.strictEqual(el(win, 'btn-absen-pulang').disabled, false, 'pulang besok pagi');
-  assert.strictEqual(el(win, 'status-absen').textContent, 'Masuk 07.02');
+  assert.strictEqual(el(win, 'jam-masuk').textContent, '07.02');
   assert.strictEqual(barisAbsensi(SHIFT24, 'MASUK').length, 2);
 });
 
@@ -342,7 +343,7 @@ test('HP shift biasa: pagi belum masuk → Pulang terkunci (perilaku lama)', asy
   assert.strictEqual(el(win, 'btn-absen-pulang').disabled, true);
   assert.strictEqual(await tekan(win, 'btn-absen-masuk'), true);
   assert.strictEqual(el(win, 'btn-absen-pulang').disabled, false);
-  assert.strictEqual(el(win, 'status-absen').textContent, 'Masuk 06.50');
+  assert.strictEqual(el(win, 'jam-masuk').textContent, '06.50');
 });
 
 // ===================== SETUP & SERVICE WORKER =====================
@@ -350,10 +351,13 @@ test('HP shift biasa: pagi belum masuk → Pulang terkunci (perilaku lama)', asy
 test('setupSheet: 5 tab, hanya 1 admin (Owner), kolom tanpa lembur, aman dijalankan ulang', function () {
   var baru = buatHarness();
   baru.setNow('2026-12-29T09:00:00+07:00');
-  assert.throws(function () { baru.setupSheet(); }, /Titik lokasi/, 'lokasi kosong harus ditolak');
-  baru.isiLokasi(LAT, LNG);
   baru.setupSheet();
   baru.setupSheet();
+  var config = {};
+  baru.data('Config').forEach(function (b) { config[b[0]] = b[1]; });
+  assert.strictEqual(config.radius_toleransi_m, 150);
+  assert.strictEqual(config.lokasi_kantor_lat, -7.613139); // pin Google Maps Mbaki Car Wash
+  assert.strictEqual(config.lokasi_kantor_lng, 110.782983);
   var admin = baru.data('Admin');
   assert.strictEqual(admin.length, 2);
   assert.strictEqual(admin[1][2], 'OWNER');
@@ -364,7 +368,7 @@ test('setupSheet: 5 tab, hanya 1 admin (Owner), kolom tanpa lembur, aman dijalan
   var login = baru.doPost({ action: 'adminLogin', id_admin: 'ADM001', pin: '1234' });
   assert.strictEqual(login.ok, true);
   assert.strictEqual(login.izin_lihat_pengajuan, true);
-  var r = baru.doPost({ action: 'absen', id_karyawan: 'MBK999', tipe_absen: 'MASUK', lat: LAT, lng: LNG });
+  var r = baru.doPost({ action: 'absen', id_karyawan: 'MBK999', tipe_absen: 'MASUK', lat: -7.6135, lng: 110.7832 });
   assert.strictEqual(r.ok, true, r.error);
   assert.strictEqual(r.status_lokasi, 'DALAM_RADIUS');
   var rekap = baru.doGet({ action: 'getRekapGaji', actor_id_admin: 'ADM001', bulan: '2026-12' }).rekap[0];
@@ -386,8 +390,9 @@ test('izin admin non-Owner (Code.gs asli): kolom izin tersimpan & terbaca di tem
 });
 
 test('sw.js: versi baru hanya menghapus cache lama milik Mbaki, cache aplikasi lain utuh', async function () {
+  var versiKini = 'absensi-mbaki-' + /AWALAN \+ '(v\d+)'/.exec(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'))[1];
   var dihapus = [], pendengar = {}, janji;
-  var ada = ['absensi-ok-v21', 'cache-lain', 'absensi-mbaki-v0', 'absensi-mbaki-v1'];
+  var ada = ['absensi-ok-v21', 'cache-lain', 'absensi-mbaki-v0', versiKini];
   var ctx = {
     URL: URL, Promise: Promise,
     self: { addEventListener: function (n, f) { pendengar[n] = f; }, clients: { claim: function () {} }, skipWaiting: function () {}, location: { origin: 'https://x.test' } },

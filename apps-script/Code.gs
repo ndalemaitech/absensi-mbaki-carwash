@@ -83,11 +83,10 @@ var SHEET_CONFIG = 'Config';
 var SHEET_ADMIN = 'Admin';
 var SHEET_PENGAJUAN = 'Pengajuan';
 
-// Nilai default tab Config. Titik lokasi WAJIB diisi dulu — setupSheet()
-// menolak jalan selama masih null, supaya tidak ada absen dgn jarak ngawur.
+// Nilai default tab Config. Titik lokasi = pin Google Maps "Mbaki Car Wash".
 var DEFAULT_CONFIG = {
-  lokasi_kantor_lat: null,
-  lokasi_kantor_lng: null,
+  lokasi_kantor_lat: -7.613139,
+  lokasi_kantor_lng: 110.782983,
   radius_toleransi_m: 150,
   toleransi_terlambat_menit: 15
 };
@@ -1196,9 +1195,6 @@ function normalisasiWaktu(nilai) {
  * AMAN dijalankan ulang — tab yang sudah ada dan datanya tidak disentuh.
  */
 function setupSheet() {
-  if (DEFAULT_CONFIG.lokasi_kantor_lat === null || DEFAULT_CONFIG.lokasi_kantor_lng === null) {
-    throw new Error('Titik lokasi Mbaki Carwash belum diisi di DEFAULT_CONFIG (bagian atas Code.gs).');
-  }
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var today = Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd');
 

@@ -156,7 +156,6 @@ function buatHarness() {
     isiSheet: function (nama, rows) { sheets[nama] = buatSheet(nama, rows); },
     data: function (nama) { return sheets[nama]._data; },
     setupSheet: function () { context.setupSheet(); },
-    isiLokasi: function (lat, lng) { context.DEFAULT_CONFIG.lokasi_kantor_lat = lat; context.DEFAULT_CONFIG.lokasi_kantor_lng = lng; },
     doGet: function (params) { return JSON.parse(context.doGet({ parameter: params }).teks); },
     doPost: function (body) { return JSON.parse(context.doPost({ postData: { contents: JSON.stringify(body) } }).teks); },
     fn: function (nama) { return context[nama]; }

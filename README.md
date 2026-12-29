@@ -7,8 +7,15 @@ Aplikasi absensi karyawan: PWA untuk HP karyawan, dashboard admin (`/admin/`), G
 - Terlambat = Masuk lebih dari 15 menit setelah jam kerja. Hanya terlihat di rekap admin.
 - Kuota cuti 12 hari/tahun setelah 1 tahun kerja, bisa diubah Owner.
 
+## Tampilan
+- `css/dasar.css` = warna, huruf, dan aturan bersama (karyawan + admin). `css/style.css` = karyawan, `admin/css/admin.css` = admin.
+- Layar Absen hanya menampilkan tombol yang bisa dipakai saat itu. Tombol yang `disabled` disembunyikan.
+- Huruf Barlow dimuat dari Google Fonts; tanpa internet memakai huruf bawaan HP.
+- Tab "Hari ini" di dashboard dirangkai dari endpoint `riwayat` tiap karyawan.
+- Kolom dan filter divisi hanya muncul kalau ada karyawan yang divisinya diisi di Sheet.
+
 ## Go-live
-1. Isi `lokasi_kantor_lat` dan `lokasi_kantor_lng` di `DEFAULT_CONFIG` pada [`apps-script/Code.gs`](apps-script/Code.gs).
+1. Titik lokasi sudah terisi di `DEFAULT_CONFIG` pada [`apps-script/Code.gs`](apps-script/Code.gs). Kalau berubah setelah live, ganti di tab `Config`.
 2. Buat Google Sheet baru (File → Settings → Time zone: Jakarta). Jangan dibagikan.
 3. Extensions → Apps Script → ganti isi `Code.gs` dengan file di repo ini → Simpan. Di Project Settings, pastikan time zone Jakarta.
 4. Pilih fungsi `setupSheet` → Run → izinkan akses. Lima tab dibuat otomatis.

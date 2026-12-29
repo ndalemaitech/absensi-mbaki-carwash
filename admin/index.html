@@ -3,178 +3,187 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0c2a4d" />
+  <meta name="theme-color" content="#0b1730" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Dashboard Admin — Absensi Mbaki Carwash</title>
   <link rel="icon" href="../icons/icon-192.png" />
-  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700;800&display=swap" />
+  <link rel="stylesheet" href="../css/dasar.css" />
   <link rel="stylesheet" href="css/admin.css" />
 </head>
-<body class="admin-body">
+<body>
 
-  <!-- ============ LAYAR: LOGIN ADMIN ============ -->
-  <section id="admin-layar-login" class="admin-layar admin-layar-aktif">
-    <div class="admin-kartu-login">
-      <img src="../icons/logo-mbaki.webp" alt="Mbaki Carwash" class="logo-setup admin-logo-login" width="1290" height="752" />
-      <h1 class="admin-judul-app">Dashboard Admin<br />Absensi Karyawan</h1>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-hariini" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500" /><path d="M12 6.500V12l3.500 2" /></symbol>
+    <symbol id="i-surat" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></symbol>
+    <symbol id="i-rekap" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></symbol>
+    <symbol id="i-libur" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.500" /><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M4.900 4.900l1.800 1.800M17.300 17.300l1.800 1.800M4.900 19.100l1.800-1.800M17.300 6.700l1.800-1.800" /></symbol>
+    <symbol id="i-akun" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4" /><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M17 3.500a4 4 0 0 1 0 7M22 21v-1a6 6 0 0 0-4-5.600" /></symbol>
+    <symbol id="i-kunci" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></symbol>
+    <symbol id="i-muat" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.640-6.360" /><path d="M21 4v6h-6" /></symbol>
+    <symbol id="i-keluar" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5M21 12H9" /></symbol>
+    <symbol id="i-kanan" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6" /></symbol>
+    <symbol id="i-kiri" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></symbol>
+  </svg>
 
-      <div id="admin-login-pilih">
-        <label for="admin-pilih-akun" class="label-besar">Login sebagai</label>
-        <select id="admin-pilih-akun" class="select-besar">
-          <option value="">-- Pilih akun --</option>
-        </select>
-        <button id="admin-btn-lanjut-akun" class="btn btn-utama" disabled>LANJUT</button>
-      </div>
-
-      <div id="admin-login-pin" class="tersembunyi">
-        <p id="admin-pin-nama-terpilih" class="teks-sedang"></p>
-        <p id="admin-pin-instruksi" class="label-besar">Masukkan PIN Anda</p>
-        <input id="admin-pin-input" class="admin-input-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" />
-        <p id="admin-pin-error" class="teks-error" role="alert"></p>
-        <button id="admin-btn-kirim-pin" class="btn btn-utama">MASUK</button>
-        <button id="admin-btn-batal-pin" class="btn btn-batal">Kembali</button>
+  <!-- ============ LOGIN ============ -->
+  <section id="admin-layar-login" class="admin-layar admin-layar-aktif masuk">
+    <div class="masuk-kartu">
+      <img src="../icons/logo-mbaki.webp" alt="Mbaki Car Wash" width="1290" height="752" />
+      <div class="masuk-isi">
+        <div id="admin-login-pilih">
+          <h1>Dashboard absensi</h1>
+          <p class="sub">Pilih akun untuk masuk.</p>
+          <div id="admin-daftar-akun" class="daftar-akun"></div>
+          <p id="admin-login-error" class="teks-error" role="alert"></p>
+        </div>
+        <div id="admin-login-pin" class="tersembunyi">
+          <h1 id="admin-pin-instruksi"></h1>
+          <p class="sub">Akun <strong id="admin-pin-nama-terpilih"></strong></p>
+          <input id="admin-pin-input" class="input input-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-labelledby="admin-pin-instruksi" />
+          <p id="admin-pin-error" class="teks-error" role="alert"></p>
+          <button id="admin-btn-kirim-pin" class="tbl tbl-utama tbl-lebar">Masuk</button>
+          <button id="admin-btn-batal-pin" class="tbl tbl-lebar">Ganti akun</button>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ============ LAYAR: DASHBOARD ============ -->
+  <!-- ============ DASHBOARD ============ -->
   <section id="admin-layar-dashboard" class="admin-layar">
-    <header class="admin-header">
-      <div>
-        <p class="admin-sapaan">Halo, <strong id="admin-nama-aktif"></strong></p>
-        <p id="admin-role-aktif" class="admin-role-badge"></p>
+    <aside class="sisi">
+      <div class="sisi-merek"><img src="../icons/icon-192.png" alt="" width="44" height="44" /><strong>Absensi Mbaki</strong></div>
+      <nav id="admin-nav-tab" class="sisi-nav" aria-label="Menu dashboard">
+        <button class="admin-tab-item aktif" data-tab="beranda"><svg class="ikon"><use href="#i-hariini" /></svg>Hari ini</button>
+        <button class="admin-tab-item" data-tab="pengajuan"><svg class="ikon"><use href="#i-surat" /></svg>Pengajuan <span id="admin-jumlah-pengajuan" class="angka-baru tersembunyi"></span></button>
+        <button class="admin-tab-item" data-tab="rekap"><svg class="ikon"><use href="#i-rekap" /></svg>Rekap</button>
+        <button class="admin-tab-item" data-tab="kuota"><svg class="ikon"><use href="#i-libur" /></svg>Jatah cuti</button>
+        <button class="admin-tab-item" data-tab="akun"><svg class="ikon"><use href="#i-akun" /></svg>Akun admin</button>
+        <button class="admin-tab-item" data-tab="pin"><svg class="ikon"><use href="#i-kunci" /></svg>PIN saya</button>
+      </nav>
+      <div class="sisi-akun">
+        <div><strong id="admin-nama-aktif"></strong><span id="admin-role-aktif"></span></div>
+        <button id="admin-btn-keluar" class="tbl-ikon" aria-label="Keluar" title="Keluar"><svg class="ikon"><use href="#i-keluar" /></svg></button>
       </div>
-      <div class="admin-header-aksi">
-        <button id="admin-btn-refresh" class="btn-icon-header" aria-label="Muat ulang">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 4v6h-6" />
-          </svg>
-        </button>
-        <button id="admin-btn-keluar" class="btn-icon-header" aria-label="Keluar">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" />
-          </svg>
-        </button>
-      </div>
-    </header>
+    </aside>
 
-    <nav id="admin-nav-tab" class="admin-nav-tab">
-      <button class="admin-tab-item aktif" data-tab="pengajuan">Pengajuan Cuti/Izin</button>
-      <button class="admin-tab-item" data-tab="rekap">Rekap</button>
-      <button class="admin-tab-item" data-tab="kuota">Kuota Cuti Karyawan</button>
-      <button class="admin-tab-item" data-tab="akun">Kelola Akun Admin</button>
-      <button class="admin-tab-item" data-tab="pin">Ganti PIN Saya</button>
-    </nav>
+    <main class="utama">
+      <button id="admin-btn-refresh" class="tbl tbl-muat"><svg class="ikon"><use href="#i-muat" /></svg><span>Muat ulang</span></button>
 
-    <!-- ---- Tab: Pengajuan Cuti/Izin ---- -->
-    <div id="admin-tab-pengajuan" class="admin-tab-konten aktif">
-      <h2 class="admin-judul-tab">Pengajuan Cuti/Izin</h2>
-      <p class="admin-keterangan">Menampilkan pengajuan yang masih menunggu keputusan. Klik Setujui/Tolak untuk langsung memutuskan — tanpa perlu isi catatan.</p>
-      <div class="admin-rekap-kontrol admin-filter-divisi">
-        <label for="admin-filter-divisi-pengajuan">Divisi</label>
-        <select id="admin-filter-divisi-pengajuan"><option value="">Semua divisi</option></select>
-      </div>
-      <div id="admin-pengajuan-kosong" class="admin-kosong tersembunyi">Tidak ada pengajuan yang menunggu.</div>
-      <div id="admin-pengajuan-readonly-note" class="admin-placeholder tersembunyi">
-        <p>Anda punya akses <strong>lihat saja</strong> untuk pengajuan ini. Keputusan (setuju/tolak) hanya bisa dilakukan oleh Owner.</p>
-      </div>
-      <div class="admin-tabel-wrap">
-        <table class="admin-tabel">
-          <thead>
-            <tr><th>Nama</th><th>Divisi</th><th>Jenis</th><th>Tanggal</th><th>Hari</th><th>Sisa Kuota Cuti</th><th>Alasan</th><th>Lampiran</th><th>Diajukan</th><th></th></tr>
-          </thead>
-          <tbody id="admin-pengajuan-tbody"></tbody>
-        </table>
-      </div>
-    </div>
+      <!-- ---- Hari ini ---- -->
+      <div id="admin-tab-beranda" class="admin-tab-konten aktif">
+        <h1>Hari ini</h1>
+        <p id="admin-beranda-tanggal" class="sub"></p>
+        <p id="admin-beranda-pesan" class="teks-error" role="alert"></p>
+        <div id="admin-hari-ini" class="hari-ini"></div>
 
-    <!-- ---- Tab: Rekap ---- -->
-    <div id="admin-tab-rekap" class="admin-tab-konten">
-      <h2 class="admin-judul-tab">Rekap</h2>
-      <p class="admin-keterangan" id="admin-rekap-catatan">Hari Kerja dihitung dari absen Masuk. Terlambat = jumlah absen Masuk yang melewati jam masuk + toleransi (hanya untuk karyawan yang punya jam kerja). Izin mencakup Sakit maupun Izin biasa.</p>
-      <div class="admin-rekap-kontrol">
-        <label for="admin-rekap-bulan">Bulan</label>
-        <input id="admin-rekap-bulan" type="month" />
-        <label for="admin-rekap-dari">atau rentang tanggal</label>
-        <input id="admin-rekap-dari" type="date" />
-        <span>s/d</span>
-        <input id="admin-rekap-sampai" type="date" />
-        <label for="admin-rekap-divisi">Divisi</label>
-        <select id="admin-rekap-divisi"><option value="">Semua divisi</option></select>
-        <label for="admin-rekap-karyawan">Karyawan</label>
-        <select id="admin-rekap-karyawan"><option value="">Semua karyawan</option></select>
-        <button id="admin-btn-muat-rekap" class="admin-btn-kecil">Tampilkan</button>
-      </div>
-      <div class="admin-tabel-wrap">
-        <table class="admin-tabel" id="admin-rekap-tabel">
-          <thead>
-            <tr><th>Nama</th><th>Divisi</th><th>Hari Kerja</th><th>Terlambat</th><th>Izin</th><th>Cuti</th></tr>
-          </thead>
-          <tbody id="admin-rekap-tbody"></tbody>
-        </table>
-      </div>
-      <div class="admin-rekap-export">
-        <button id="admin-btn-export-csv" class="admin-btn-kecil admin-btn-sekunder">Unduh CSV</button>
-        <button id="admin-btn-export-pdf" class="admin-btn-kecil admin-btn-sekunder">Cetak / Simpan PDF</button>
-      </div>
-    </div>
-
-    <!-- ---- Tab: Kuota Cuti Karyawan (khusus Owner) ---- -->
-    <div id="admin-tab-kuota" class="admin-tab-konten">
-      <h2 class="admin-judul-tab">Kuota Cuti Karyawan</h2>
-      <p class="admin-keterangan">Khusus Owner. Otomatis: 0 hari sebelum genap 1 tahun kerja, 12 hari/tahun setelahnya (tidak dobel dari tahun sebelumnya). Isi kolom "Override" untuk menimpa angka otomatis itu utk karyawan tertentu — kosongkan lagi untuk kembali ke otomatis.</p>
-      <div class="admin-rekap-kontrol admin-filter-divisi">
-        <label for="admin-filter-divisi-kuota">Divisi</label>
-        <select id="admin-filter-divisi-kuota"><option value="">Semua divisi</option></select>
-      </div>
-      <div class="admin-tabel-wrap">
-        <table class="admin-tabel">
-          <thead>
-            <tr><th>Nama</th><th>Divisi</th><th>Tanggal Daftar</th><th>Kuota Otomatis</th><th>Override</th><th>Terpakai Thn Ini</th><th>Sisa</th><th></th></tr>
-          </thead>
-          <tbody id="admin-kuota-tbody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- ---- Tab: Kelola Akun Admin (khusus Owner) ---- -->
-    <div id="admin-tab-akun" class="admin-tab-konten">
-      <h2 class="admin-judul-tab">Kelola Akun Admin</h2>
-      <p class="admin-keterangan">Khusus Owner. Atur siapa saja admin, dan apa yang boleh mereka lakukan — tanpa perlu minta developer ubah kode.</p>
-
-      <div class="admin-tabel-wrap">
-        <table class="admin-tabel">
-          <thead>
-            <tr><th>Nama</th><th>Role</th><th>Status</th><th>Lihat Pengajuan</th><th>Approve Pengajuan</th><th>Lihat Rekap</th><th>Aksi</th></tr>
-          </thead>
-          <tbody id="admin-akun-tbody"></tbody>
-        </table>
+        <div class="papan-kepala">
+          <h2>Papan bulan ini</h2>
+          <div class="geser-bulan">
+            <button id="admin-papan-prev" class="tbl-ikon" aria-label="Bulan sebelumnya"><svg class="ikon"><use href="#i-kiri" /></svg></button>
+            <span id="admin-papan-bulan"></span>
+            <button id="admin-papan-next" class="tbl-ikon" aria-label="Bulan berikutnya"><svg class="ikon"><use href="#i-kanan" /></svg></button>
+          </div>
+        </div>
+        <div class="kotak kotak-geser"><table id="admin-papan" class="papan"></table></div>
+        <div class="legenda">
+          <span><i class="k-lengkap"></i>Lengkap</span><span><i class="k-masuk"></i>Belum absen pulang</span><span><i class="k-sakit">S</i>Sakit</span><span><i class="k-izin">I</i>Izin</span><span><i class="k-cuti">C</i>Cuti</span><span><i class="k-lengkap k-luar"></i>Ada absen di luar lokasi</span>
+        </div>
       </div>
 
-      <h3 class="admin-subjudul">Tambah Akun Admin Baru</h3>
-      <p class="admin-keterangan">Role bebas diketik (mis. "Supervisor"). Role persis <strong>Owner</strong>/<strong>HR</strong>/<strong>Rekap</strong> dapat izin default seperti biasa; role lain dibuat dgn semua izin nonaktif — tinggal dicentang manual di tabel atas.</p>
-      <div class="admin-form-baris">
-        <input id="admin-akun-nama-baru" type="text" placeholder="Nama" class="admin-input-teks" />
-        <input id="admin-akun-role-baru" type="text" placeholder="Role (mis. HR, Rekap, Supervisor)" class="admin-input-teks" />
-        <button id="admin-btn-tambah-akun" class="admin-btn-kecil">Tambah</button>
+      <!-- ---- Pengajuan ---- -->
+      <div id="admin-tab-pengajuan" class="admin-tab-konten">
+        <h1>Pengajuan izin</h1>
+        <p class="sub">Yang menunggu keputusan. Setelah disetujui, langsung tercatat di absensi.</p>
+        <div class="saring khusus-divisi">
+          <label for="admin-filter-divisi-pengajuan">Divisi</label>
+          <select id="admin-filter-divisi-pengajuan" class="input"><option value="">Semua divisi</option></select>
+        </div>
+        <p id="admin-pengajuan-readonly-note" class="info tersembunyi">Akun Anda hanya bisa melihat. Keputusan dibuat oleh Owner.</p>
+        <p id="admin-pengajuan-kosong" class="kosong tersembunyi"></p>
+        <div id="admin-daftar-pengajuan" class="daftar-ajuan"></div>
       </div>
-      <p id="admin-akun-pesan" class="teks-error" role="alert"></p>
-    </div>
 
-    <!-- ---- Tab: Ganti PIN Saya ---- -->
-    <div id="admin-tab-pin" class="admin-tab-konten">
-      <h2 class="admin-judul-tab">Ganti PIN Saya</h2>
-      <p class="admin-keterangan">Ganti PIN login Anda sendiri kapan saja — tidak perlu minta siapa pun.</p>
-      <div class="admin-form-vertikal">
-        <label for="admin-pin-lama">PIN lama</label>
-        <input id="admin-pin-lama" class="admin-input-pin admin-input-pin-kecil" type="password" inputmode="numeric" maxlength="4" />
-        <label for="admin-pin-baru">PIN baru (4 angka)</label>
-        <input id="admin-pin-baru" class="admin-input-pin admin-input-pin-kecil" type="password" inputmode="numeric" maxlength="4" />
-        <button id="admin-btn-ganti-pin" class="btn btn-utama">SIMPAN PIN BARU</button>
-        <p id="admin-ganti-pin-pesan" class="teks-error" role="alert"></p>
+      <!-- ---- Rekap ---- -->
+      <div id="admin-tab-rekap" class="admin-tab-konten">
+        <h1>Rekap</h1>
+        <p id="admin-rekap-periode" class="sub"></p>
+        <div class="saring">
+          <div><label for="admin-rekap-bulan">Bulan</label><input id="admin-rekap-bulan" type="month" class="input" /></div>
+          <div><label for="admin-rekap-karyawan">Karyawan</label><select id="admin-rekap-karyawan" class="input"><option value="">Semua karyawan</option></select></div>
+          <div class="khusus-divisi"><label for="admin-rekap-divisi">Divisi</label><select id="admin-rekap-divisi" class="input"><option value="">Semua divisi</option></select></div>
+          <div><label for="admin-rekap-dari">Atau dari tanggal</label><input id="admin-rekap-dari" type="date" class="input" /></div>
+          <div><label for="admin-rekap-sampai">Sampai</label><input id="admin-rekap-sampai" type="date" class="input" /></div>
+          <button id="admin-btn-muat-rekap" class="tbl tbl-utama">Tampilkan</button>
+        </div>
+        <p id="admin-rekap-pesan" class="teks-error" role="alert"></p>
+        <div class="kotak">
+          <table class="tabel tabel-angka" id="admin-rekap-tabel">
+            <thead><tr><th>Nama</th><th class="khusus-divisi">Divisi</th><th>Hari Kerja</th><th>Terlambat</th><th>Izin</th><th>Cuti</th></tr></thead>
+            <tbody id="admin-rekap-tbody"></tbody>
+          </table>
+        </div>
+        <p class="catatan-kecil">Terlambat dihitung kalau absen masuk lewat 15 menit dari jam kerja. Izin sudah termasuk sakit.</p>
+        <div class="baris-tombol">
+          <button id="admin-btn-export-csv" class="tbl">Unduh CSV</button>
+          <button id="admin-btn-export-pdf" class="tbl">Cetak atau simpan PDF</button>
+        </div>
       </div>
-    </div>
+
+      <!-- ---- Jatah cuti (Owner) ---- -->
+      <div id="admin-tab-kuota" class="admin-tab-konten">
+        <h1>Jatah cuti</h1>
+        <p class="sub">Otomatis 12 hari per tahun setelah 1 tahun kerja. Isi "Atur sendiri" untuk mengganti angkanya, kosongkan untuk kembali otomatis.</p>
+        <div class="saring khusus-divisi">
+          <label for="admin-filter-divisi-kuota">Divisi</label>
+          <select id="admin-filter-divisi-kuota" class="input"><option value="">Semua divisi</option></select>
+        </div>
+        <div class="kotak">
+          <table class="tabel">
+            <thead><tr><th>Nama</th><th class="khusus-divisi">Divisi</th><th>Mulai kerja</th><th>Otomatis</th><th>Terpakai</th><th>Sisa</th><th>Atur sendiri</th></tr></thead>
+            <tbody id="admin-kuota-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ---- Akun admin (Owner) ---- -->
+      <div id="admin-tab-akun" class="admin-tab-konten">
+        <h1>Akun admin</h1>
+        <p class="sub">Siapa yang boleh membuka dashboard ini dan apa yang boleh mereka lihat.</p>
+        <div class="kotak">
+          <table class="tabel">
+            <thead><tr><th>Nama</th><th>Peran</th><th>Status</th><th>Lihat pengajuan</th><th>Setujui pengajuan</th><th>Lihat rekap</th><th></th></tr></thead>
+            <tbody id="admin-akun-tbody"></tbody>
+          </table>
+        </div>
+        <h2>Tambah akun</h2>
+        <p class="sub">Peran bebas, misalnya Supervisor. Izinnya dicentang di tabel setelah akun dibuat.</p>
+        <div class="saring">
+          <div><label for="admin-akun-nama-baru">Nama</label><input id="admin-akun-nama-baru" type="text" class="input" /></div>
+          <div><label for="admin-akun-role-baru">Peran</label><input id="admin-akun-role-baru" type="text" class="input" /></div>
+          <button id="admin-btn-tambah-akun" class="tbl tbl-utama">Tambah akun</button>
+        </div>
+        <p id="admin-akun-pesan" class="teks-error" role="alert"></p>
+      </div>
+
+      <!-- ---- PIN saya ---- -->
+      <div id="admin-tab-pin" class="admin-tab-konten">
+        <h1>PIN saya</h1>
+        <p class="sub">Ganti PIN untuk masuk ke dashboard ini.</p>
+        <div class="kotak kotak-form">
+          <label for="admin-pin-lama">PIN lama</label>
+          <input id="admin-pin-lama" class="input input-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" />
+          <label for="admin-pin-baru">PIN baru (4 angka)</label>
+          <input id="admin-pin-baru" class="input input-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" />
+          <p id="admin-ganti-pin-pesan" class="teks-error" role="alert"></p>
+          <button id="admin-btn-ganti-pin" class="tbl tbl-utama tbl-lebar">Simpan PIN baru</button>
+        </div>
+      </div>
+    </main>
   </section>
+
+  <div id="admin-pesan" class="pesan-apung" role="status"></div>
 
   <script src="../js/config.js"></script>
   <script src="js/admin.js"></script>

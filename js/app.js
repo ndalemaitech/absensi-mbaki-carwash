@@ -21,6 +21,7 @@
   // waktu (string) atau null per tipe absen hari ini. tidak_hadir menyimpan
   // TIPE (CUTI/SAKIT/IZIN) kalau hari ini ada izin yang disetujui.
   var statusHariIni = statusKosong();
+  var statusUntuk = ''; // "id|tanggal" pemilik statusHariIni, supaya status lama tidak terbawa ke hari/orang lain
   var tipeAbsenAktif = 'MASUK'; // tipe yang terakhir ditekan, dikunci saat konfirmasi/kirim berlangsung
 
   // ---- Peta terpusat tipe absen tap-langsung (Masuk & Pulang). Cuti/Sakit/
@@ -33,14 +34,9 @@
   var KUNCI_STATUS = {
     MASUK: 'masuk', PULANG: 'pulang'
   };
-  var JUDUL_KONFIRMASI = {
-    MASUK: 'Absen masuk sekarang?',
-    PULANG: 'Absen pulang sekarang?'
-  };
-  var JUDUL_SUKSES = {
-    MASUK: 'Absen Masuk Berhasil',
-    PULANG: 'Absen Pulang Berhasil'
-  };
+  var JUDUL_KONFIRMASI = { MASUK: 'Absen masuk sekarang?', PULANG: 'Absen pulang sekarang?' };
+  var JUDUL_SUKSES = { MASUK: 'Absen Masuk Berhasil', PULANG: 'Absen Pulang Berhasil' };
+  var SALAM_SUKSES = { MASUK: 'Selamat bekerja!', PULANG: 'Terima kasih, hati-hati di jalan.' };
 
   // Tipe izin (Pengajuan) — dipetakan warna/label sendiri, terpisah dari
   // tipe absen tap-langsung di atas. Tipe OFF sudah dihapus (2026-08-07) —
@@ -63,6 +59,7 @@
     });
     var pakaiNav = idLayar === 'layar-absen' || idLayar === 'layar-riwayat' || idLayar === 'layar-pengajuan-saya';
     $('nav-bawah').classList.toggle('tersembunyi', !pakaiNav);
+    window.scrollTo(0, 0);
   }
 
   function tampilkanOverlay(teks) {
@@ -148,6 +145,26 @@
     return NAMA_HARI[d.getDay()] + ', ' + d.getDate() + ' ' + NAMA_BULAN[d.getMonth()] + ' ' + d.getFullYear();
   }
 
+  // '2026-12-30' → 'Rab, 30 Des 2026'
+  function tanggalPendek(iso) {
+    var d = dariISO(iso);
+    return NAMA_HARI[d.getDay()].slice(0, 3) + ', ' + d.getDate() + ' ' + NAMA_BULAN[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear();
+  }
+
+  function rentangTampil(mulai, selesai) {
+    return mulai === selesai ? tanggalPendek(mulai) : tanggalPendek(mulai).replace(' ' + selesai.slice(0, 4), '') + ' sampai ' + tanggalPendek(selesai);
+  }
+
+  function dariISO(iso) {
+    var b = iso.split('-');
+    return new Date(+b[0], b[1] - 1, +b[2]);
+  }
+
+  function tambahHari(iso, n) {
+    var d = dariISO(iso);
+    return tanggalISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+  }
+
   function tanggalISO(d) {
     var m = d.getMonth() + 1;
     var t = d.getDate();
@@ -172,7 +189,7 @@
 
   function mulai() {
     if (typeof API_URL === 'undefined' || API_URL.indexOf('PASTE_URL') !== -1) {
-      $('layar-loading').querySelector('.teks-sedang').textContent =
+      $('teks-loading').textContent =
         'Aplikasi belum dikonfigurasi. (Developer: isi API_URL di js/config.js)';
       return;
     }
@@ -182,11 +199,10 @@
       var tglIni = tanggalISO(new Date());
       if (cache && cache.id_karyawan === sesi.id_karyawan && cache.tanggal === tglIni) {
         statusHariIni = cache.status;
-        $('nama-karyawan').textContent = sesi.nama;
-        $('tanggal-hari-ini').textContent = formatTanggalIndonesia(new Date());
-        setNavAktif('nav-absen');
-        tampilkanLayar('layar-absen');
+        statusUntuk = sesi.id_karyawan + '|' + tglIni;
+        gambarKepalaAbsen(sesi);
         perbaruiTombolAbsen();
+        tampilkanLayar('layar-absen');
       }
       validasiSesi(sesi);
     } else {
@@ -244,20 +260,21 @@
   // Sama seperti mulaiSetup(), tapi tidak fetch ulang getKaryawan karena
   // datanya sudah didapat dari validasiSesi()
   function mulaiSetupDenganDaftarSiap() {
-    var select = $('pilih-nama');
-    select.innerHTML = '<option value="">-- Pilih nama --</option>';
+    var wadah = $('daftar-nama');
+    wadah.innerHTML = '';
     daftarKaryawan.forEach(function (k) {
-      var opt = document.createElement('option');
-      opt.value = k.id_karyawan;
-      opt.textContent = k.nama;
-      select.appendChild(opt);
+      var btn = document.createElement('button');
+      btn.className = 'kartu-nama';
+      btn.setAttribute('data-id', k.id_karyawan);
+      btn.innerHTML =
+        '<span class="inisial" aria-hidden="true">' + escapeHtml(k.nama.charAt(0).toUpperCase()) + '</span>' +
+        '<span>' + escapeHtml(k.nama) + '</span><svg class="ikon"><use href="#i-kanan" /></svg>';
+      wadah.appendChild(btn);
     });
-    $('setup-pilih-nama').classList.remove('tersembunyi');
-    $('setup-pin').classList.add('tersembunyi');
     tampilkanLayar('layar-setup');
   }
 
-  // ============ LAYAR SETUP ============
+  // ============ PILIH NAMA & PIN ============
 
   function mulaiSetup() {
     tampilkanLayar('layar-loading');
@@ -265,45 +282,38 @@
       .then(function (data) {
         if (!data.ok) throw new Error(data.error);
         daftarKaryawan = data.karyawan;
-        var select = $('pilih-nama');
-        select.innerHTML = '<option value="">-- Pilih nama --</option>';
-        daftarKaryawan.forEach(function (k) {
-          var opt = document.createElement('option');
-          opt.value = k.id_karyawan;
-          opt.textContent = k.nama;
-          select.appendChild(opt);
-        });
-        $('setup-pilih-nama').classList.remove('tersembunyi');
-        $('setup-pin').classList.add('tersembunyi');
-        tampilkanLayar('layar-setup');
+        mulaiSetupDenganDaftarSiap();
       })
       .catch(function () {
-        $('layar-loading').querySelector('.teks-sedang').textContent = pesanKoneksi();
+        $('teks-loading').textContent = pesanKoneksi();
         // coba ulang otomatis tiap 5 detik
         setTimeout(mulaiSetup, 5000);
       });
   }
 
-  $('pilih-nama').addEventListener('change', function () {
-    $('btn-lanjut-nama').disabled = !this.value;
-  });
-
-  $('btn-lanjut-nama').addEventListener('click', function () {
-    var id = $('pilih-nama').value;
-    karyawanTerpilih = daftarKaryawan.find(function (k) {
-      return k.id_karyawan === id;
-    });
+  // Ketuk nama = langsung lanjut ke PIN (tanpa dropdown & tombol lanjut)
+  $('daftar-nama').addEventListener('click', function (e) {
+    var btn = e.target.closest('.kartu-nama');
+    if (!btn) return;
+    karyawanTerpilih = daftarKaryawan.find(function (k) { return k.id_karyawan === btn.getAttribute('data-id'); });
     if (!karyawanTerpilih) return;
 
     modeBuatPin = karyawanTerpilih.perlu_pin_baru;
     pinBuffer = '';
     pinPertama = '';
     $('pin-nama-terpilih').textContent = karyawanTerpilih.nama;
-    $('pin-instruksi').textContent = modeBuatPin ? 'Buat PIN baru (4 angka)' : 'Masukkan PIN Anda';
+    $('pin-instruksi').textContent = modeBuatPin ? TEKS_BUAT_PIN : 'Masukkan PIN Anda';
     $('pin-error').textContent = '';
     perbaruiDots();
-    $('setup-pilih-nama').classList.add('tersembunyi');
-    $('setup-pin').classList.remove('tersembunyi');
+    tampilkanLayar('layar-pin');
+  });
+
+  var TEKS_BUAT_PIN = 'Buat PIN 4 angka yang mudah diingat';
+
+  $('btn-pin-kembali').addEventListener('click', function () {
+    pinBuffer = '';
+    pinPertama = '';
+    tampilkanLayar('layar-setup');
   });
 
   // ---- keypad PIN ----
@@ -319,14 +329,6 @@
     var btn = e.target.closest('button');
     if (!btn) return;
 
-    if (btn.id === 'btn-pin-kembali') {
-      // balik ke pilihan nama
-      pinBuffer = '';
-      pinPertama = '';
-      $('setup-pin').classList.add('tersembunyi');
-      $('setup-pilih-nama').classList.remove('tersembunyi');
-      return;
-    }
     if (btn.id === 'btn-pin-hapus') {
       pinBuffer = pinBuffer.slice(0, -1);
       $('pin-error').textContent = '';
@@ -335,6 +337,7 @@
     }
     var angka = btn.getAttribute('data-angka');
     if (angka === null || pinBuffer.length >= 4) return;
+    $('pin-error').textContent = '';
     pinBuffer += angka;
     perbaruiDots();
     if (pinBuffer.length === 4) {
@@ -354,7 +357,7 @@
     if (modeBuatPin && pinBuffer !== pinPertama) {
       pinPertama = '';
       pinBuffer = '';
-      $('pin-instruksi').textContent = 'Buat PIN baru (4 angka)';
+      $('pin-instruksi').textContent = TEKS_BUAT_PIN;
       $('pin-error').textContent = 'PIN tidak sama. Ulangi dari awal.';
       perbaruiDots();
       return;
@@ -374,13 +377,14 @@
         if (!data.ok) {
           pinBuffer = '';
           pinPertama = '';
-          if (modeBuatPin) $('pin-instruksi').textContent = 'Buat PIN baru (4 angka)';
+          if (modeBuatPin) $('pin-instruksi').textContent = TEKS_BUAT_PIN;
           $('pin-error').textContent = data.error || 'Gagal. Coba lagi.';
           perbaruiDots();
           return;
         }
         var sesi = { id_karyawan: data.id_karyawan, nama: data.nama };
         simpanSesi(sesi);
+        riwayatCache = {}; // HP bisa saja berganti pemakai
         bukaLayarAbsen(sesi);
       })
       .catch(function () {
@@ -399,11 +403,41 @@
   // lain (login baru, tombol sukses absen, dsb) tetap panggil tanpa argumen
   // ini spt biasa — fetch riwayat baru akan dimulai seperti sebelumnya.
   function bukaLayarAbsen(sesi, riwayatPromiseSiap) {
-    $('nama-karyawan').textContent = sesi.nama;
-    $('tanggal-hari-ini').textContent = formatTanggalIndonesia(new Date());
-    setNavAktif('nav-absen');
+    gambarKepalaAbsen(sesi);
+    pastikanStatusMilik(sesi);
+    perbaruiTombolAbsen();
     tampilkanLayar('layar-absen');
     if (!riwayatPromiseSiap) cekAbsenHariIni(sesi);
+  }
+
+  function gambarKepalaAbsen(sesi) {
+    $('nama-karyawan').textContent = sesi.nama;
+    $('pesan-absen').textContent = '';
+    perbaruiJamSekarang();
+    setNavAktif('nav-absen');
+  }
+
+  function perbaruiJamSekarang() {
+    var d = new Date();
+    $('jam-sekarang').textContent = pad2(d.getHours()) + '.' + pad2(d.getMinutes());
+    $('tanggal-hari-ini').textContent = formatTanggalIndonesia(d);
+  }
+  setInterval(perbaruiJamSekarang, 5000);
+
+  // Aplikasi sering dibiarkan terbuka semalaman. Begitu dilihat lagi, layar
+  // Absen dimuat ulang supaya tidak menampilkan status kemarin.
+  document.addEventListener('visibilitychange', function () {
+    var sesi = getSesi();
+    if (document.visibilityState === 'visible' && sesi && $('layar-absen').classList.contains('aktif')) bukaLayarAbsen(sesi);
+  });
+
+  // Status milik orang lain / hari lain dibuang; status yang masih berlaku
+  // tetap ditampilkan selagi data baru diambil.
+  function pastikanStatusMilik(sesi) {
+    var pemilik = sesi.id_karyawan + '|' + tanggalISO(new Date());
+    if (statusUntuk === pemilik) return;
+    statusUntuk = pemilik;
+    statusHariIni = statusKosong();
   }
 
   // Gambar ulang tombol Masuk & Pulang sesuai statusHariIni. Aturan ini
@@ -425,11 +459,25 @@
     aturTombol('MASUK', masukHariIni, masukHariIni || izinAktif);
     aturTombol('PULANG', !!s.pulang, !!s.pulang || !s.masuk || (izinAktif && !s.masuk_kemarin));
 
-    var ringkasan = [];
-    if (s.masuk) ringkasan.push('Masuk ' + (s.masuk_kemarin ? 'kemarin ' : '') + jamPendek(s.masuk));
-    if (s.pulang) ringkasan.push('Pulang ' + jamPendek(s.pulang));
-    if (s.tidak_hadir) ringkasan.push((LABEL_IZIN_TAMPIL[s.tidak_hadir] || s.tidak_hadir) + ' hari ini (disetujui)');
-    $('status-absen').textContent = ringkasan.join(' · ');
+    isiCatatan('masuk', masukHariIni ? s.masuk : null);
+    isiCatatan('pulang', s.masuk_kemarin ? null : s.pulang);
+
+    // Masuk kemarin masih terbuka: biasanya karena lupa absen pulang, jadi
+    // Pulang dijadikan tombol kecil dan Masuk tetap yang utama.
+    var susulan = !!s.masuk_kemarin && !s.pulang;
+    $('btn-absen-pulang').classList.toggle('susulan', susulan);
+    $('label-pulang').textContent = susulan ? 'Absen pulang yang kemarin' : 'Absen Pulang';
+
+    var teks = '';
+    if (izinAktif) teks = 'Anda ' + (LABEL_IZIN_TAMPIL[s.tidak_hadir] || s.tidak_hadir) + ' hari ini. Sudah disetujui.';
+    else if (susulan) teks = 'Kemarin Anda belum absen pulang.';
+    else if (s.pulang && !s.masuk_kemarin) teks = 'Selesai untuk hari ini. Sampai jumpa besok!';
+    $('status-absen').textContent = teks;
+  }
+
+  function isiCatatan(nama, waktu) {
+    $('jam-' + nama).textContent = waktu ? jamPendek(waktu) : statusHariIni.tidak_hadir ? '–' : 'Belum';
+    $('catatan-' + nama).classList.toggle('terisi', !!waktu);
   }
 
   function statusKosong() {
@@ -453,7 +501,7 @@
   // dgn handleAbsen — termasuk shift lewat tengah malam yang Masuk-nya kemarin.
   function cekAbsenHariIni(sesi) {
     var tglIni = tanggalISO(new Date());
-    statusHariIni = statusKosong();
+    pastikanStatusMilik(sesi);
     return apiGet({ action: 'statusAbsen', id_karyawan: sesi.id_karyawan })
       .then(function (data) {
         // Sesi bisa saja sudah diganti/dihapus selagi request ini masih
@@ -462,9 +510,11 @@
         var sesiSaatIni = getSesi();
         if (!sesiSaatIni || sesiSaatIni.id_karyawan !== sesi.id_karyawan) return;
         if (!data.ok) return;
-        Object.keys(statusHariIni).forEach(function (k) {
-          if (data[k] !== undefined) statusHariIni[k] = data[k];
+        var baru = statusKosong();
+        Object.keys(baru).forEach(function (k) {
+          if (data[k] !== undefined) baru[k] = data[k];
         });
+        statusHariIni = baru;
         perbaruiTombolAbsen();
         simpanCacheStatus(sesi.id_karyawan, tglIni, statusHariIni);
       })
@@ -489,12 +539,13 @@
 
   function bukaKonfirmasi() {
     var tipe = tipeAbsenAktif;
-    $('judul-konfirmasi').textContent = JUDUL_KONFIRMASI[tipe];
-    $('kartu-konfirmasi').className = 'kartu-konfirmasi kartu-konfirmasi-' + tipe.toLowerCase();
+    var susulan = tipe === 'PULANG' && statusHariIni.masuk_kemarin;
+    $('judul-konfirmasi').textContent = susulan ? 'Absen pulang untuk yang kemarin?' : JUDUL_KONFIRMASI[tipe];
+    $('kartu-konfirmasi').className = 'lembar lembar-' + tipe.toLowerCase();
     var perbaruiJam = function () {
       var now = new Date();
       $('jam-konfirmasi').textContent =
-        pad2(now.getHours()) + '.' + pad2(now.getMinutes()) + '.' + pad2(now.getSeconds());
+        pad2(now.getHours()) + '.' + pad2(now.getMinutes());
     };
     perbaruiJam();
     intervalJamKonfirmasi = setInterval(perbaruiJam, 1000);
@@ -517,9 +568,10 @@
       if (!sesi) return mulaiSetup();
 
       if (!navigator.geolocation) {
-        $('status-absen').textContent = 'HP ini tidak mendukung GPS.';
+        $('pesan-absen').textContent = 'HP ini tidak mendukung GPS.';
         return;
       }
+      $('pesan-absen').textContent = '';
       tipeAbsenAktif = tipe;
       bukaKonfirmasi();
     });
@@ -544,10 +596,10 @@
         sembunyikanOverlay();
         perbaruiTombolAbsen(); // kembalikan status tombol sesuai kondisi asli
         if (err.code === err.PERMISSION_DENIED) {
-          $('status-absen').textContent =
-            'Izin lokasi ditolak. Nyalakan izin lokasi untuk aplikasi ini, lalu coba lagi.';
+          $('pesan-absen').textContent =
+            'Izin lokasi ditolak. Nyalakan lokasi HP dan izinkan aplikasi ini, lalu coba lagi.';
         } else {
-          $('status-absen').textContent = 'Lokasi tidak ditemukan. Coba lagi di tempat terbuka.';
+          $('pesan-absen').textContent = 'Lokasi tidak ditemukan. Coba lagi di tempat terbuka.';
         }
       },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 }
@@ -568,7 +620,7 @@
         sembunyikanOverlay();
         if (!data.ok) {
           perbaruiTombolAbsen(); // kembalikan tombol ke kondisi sesuai statusHariIni asli
-          $('status-absen').textContent = data.error || 'Gagal. Coba lagi.';
+          $('pesan-absen').textContent = data.error || 'Gagal. Coba lagi.';
           return;
         }
 
@@ -597,57 +649,89 @@
         $('judul-sukses').textContent = JUDUL_SUKSES[tipe];
         $('tanggal-sukses').textContent = formatTanggalIndonesia(new Date());
         $('jam-sukses').textContent = jamPendek(data.waktu);
-        $('lokasi-sukses').classList.remove('tersembunyi'); // Masuk & Pulang selalu butuh lokasi
+        $('salam-sukses').textContent = SALAM_SUKSES[tipe];
         $('layar-sukses').className = 'layar layar-sukses layar-sukses-' + tipe.toLowerCase();
         tampilkanLayar('layar-sukses');
       })
       .catch(function () {
         sembunyikanOverlay();
         perbaruiTombolAbsen();
-        $('status-absen').textContent = pesanKoneksi();
+        $('pesan-absen').textContent = pesanKoneksi();
       });
   }
 
   $('btn-sukses-ok').addEventListener('click', function () {
     perbaruiTombolAbsen(); // tombol sekarang mencerminkan status terbaru (mis. siap absen pulang)
     tampilkanLayar('layar-absen');
-    $('nav-bawah').classList.remove('tersembunyi');
   });
 
   // ============ LAYAR AJUKAN IZIN ============
 
+  // Tiga langkah: jenis → tanggal → alasan & foto.
   var tipeIzinTerpilih = null;
+  var tglMulaiIzin = '';
+  var jumlahHariIzin = 1;
+  var langkahIzin = 1;
+  var asalIzin = 'layar-absen'; // layar tempat form dibuka, tujuan tombol kembali
+  var PILIHAN_ALASAN = {
+    SAKIT: ['Demam', 'Flu dan batuk', 'Sakit perut', 'Periksa ke dokter'],
+    IZIN: ['Acara keluarga', 'Mengurus surat', 'Mengantar keluarga', 'Ada keperluan'],
+    CUTI: ['Pulang kampung', 'Acara keluarga', 'Istirahat']
+  };
   var fotoIzinBase64 = null;
   var fotoIzinMime = 'image/jpeg';
   var fotoSedangDiproses = false;
   var nomorProsesFoto = 0; // hasil proses lama diabaikan kalau foto sudah diganti/dihapus
 
-  $('btn-buka-ajukan-izin').addEventListener('click', function () {
+  function bukaFormIzin(asal) {
     var sesi = getSesi();
     if (!sesi) return mulaiSetup();
+    asalIzin = asal;
     resetFormIzin();
     tampilkanLayar('layar-ajukan-izin');
-    $('nav-bawah').classList.add('tersembunyi');
+    keLangkahIzin(1);
+  }
+  $('btn-buka-ajukan-izin').addEventListener('click', function () { bukaFormIzin('layar-absen'); });
+  $('btn-ajukan-dari-daftar').addEventListener('click', function () { bukaFormIzin('layar-pengajuan-saya'); });
+
+  function keLangkahIzin(n) {
+    langkahIzin = n;
+    [1, 2, 3].forEach(function (i) { $('langkah-' + i).classList.toggle('tersembunyi', i !== n); });
+    $('teks-langkah').textContent = 'Langkah ' + n + ' dari 3';
+    $('kemajuan').querySelectorAll('span').forEach(function (el, i) { el.classList.toggle('lewat', i < n); });
+    $('izin-error').textContent = '';
+    $('izin-error-tanggal').textContent = '';
+    window.scrollTo(0, 0);
+  }
+
+  $('btn-kembali-izin').addEventListener('click', function () {
+    if (langkahIzin > 1) return keLangkahIzin(langkahIzin - 1);
+    var sesi = getSesi();
+    if (!sesi) return mulaiSetup();
+    if (asalIzin === 'layar-pengajuan-saya') bukaPengajuanSaya(false);
+    else bukaLayarAbsen(sesi);
   });
 
-  // Tombol back di header (panah) dan tombol Batal di bawah form melakukan
-  // hal yang sama persis — cukup satu fungsi dipakai berdua.
-  function kembaliDariAjukanIzin() {
-    var sesi = getSesi();
-    if (sesi) bukaLayarAbsen(sesi);
-  }
-  $('btn-batal-izin').addEventListener('click', kembaliDariAjukanIzin);
-  $('btn-kembali-izin').addEventListener('click', kembaliDariAjukanIzin);
+  // ---- langkah 1: jenis ----
 
-  // Jenis izin sekarang dropdown (bukan chip tombol) — lebih ringkas &
-  // gampang nambah tipe baru nanti tanpa desain ulang grid.
-  $('izin-tipe').addEventListener('change', function () {
-    tipeIzinTerpilih = this.value || null;
-    if (tipeIzinTerpilih === 'CUTI') {
-      tampilkanInfoKuotaCuti();
-    } else {
-      $('izin-kuota-info').classList.add('tersembunyi');
-    }
+  $('langkah-1').addEventListener('click', function (e) {
+    var btn = e.target.closest('.pilih-izin');
+    if (!btn) return;
+    tipeIzinTerpilih = btn.getAttribute('data-izin');
+    jumlahHariIzin = Math.min(jumlahHariIzin, maksHariIzin());
+    if (tipeIzinTerpilih === 'CUTI') tampilkanInfoKuotaCuti();
+    else $('izin-kuota-info').classList.add('tersembunyi');
+
+    var wadah = $('keping-alasan');
+    wadah.innerHTML = '';
+    PILIHAN_ALASAN[tipeIzinTerpilih].forEach(function (teks) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = teks;
+      wadah.appendChild(b);
+    });
+    gambarTanggalIzin();
+    keLangkahIzin(2);
   });
 
   // Tampilkan sisa kuota cuti karyawan ini saat tipe Cuti dipilih — supaya
@@ -657,7 +741,7 @@
     var sesi = getSesi();
     if (!sesi) return;
     var info = $('izin-kuota-info');
-    info.textContent = 'Mengecek sisa kuota cuti...';
+    info.textContent = 'Mengecek sisa jatah cuti...';
     info.classList.remove('tersembunyi');
     apiGet({ action: 'getKuotaCutiSaya', id_karyawan: sesi.id_karyawan })
       .then(function (data) {
@@ -666,19 +750,66 @@
           info.classList.add('tersembunyi');
           return;
         }
-        info.textContent = 'Sisa kuota cuti Anda tahun ini: ' + data.sisa + ' dari ' + data.kuota + ' hari.';
+        info.textContent = 'Sisa jatah cuti Anda tahun ini: ' + data.sisa + ' dari ' + data.kuota + ' hari.';
       })
       .catch(function () {
         info.classList.add('tersembunyi');
       });
   }
 
-  // Kalau tanggal selesai belum diisi (atau lebih awal dari tanggal mulai
-  // baru), otomatis samakan dgn tanggal mulai — cukup untuk kasus izin
-  // sehari, user tinggal ubah manual kalau memang beberapa hari.
-  $('izin-tanggal-mulai').addEventListener('change', function () {
-    var selesai = $('izin-tanggal-selesai');
-    if (!selesai.value || selesai.value < this.value) selesai.value = this.value;
+  // ---- langkah 2: tanggal & jumlah hari ----
+
+  function maksHariIzin() { return tipeIzinTerpilih === 'CUTI' ? 2 : 14; }
+  function tglSelesaiIzin() { return tambahHari(tglMulaiIzin, jumlahHariIzin - 1); }
+
+  function gambarTanggalIzin() {
+    var hariIni = tanggalISO(new Date());
+    var besok = tambahHari(hariIni, 1);
+    [['btn-tgl-hari-ini', hariIni], ['btn-tgl-besok', besok]].forEach(function (x) {
+      $(x[0]).classList.toggle('dipilih', tglMulaiIzin === x[1]);
+      $(x[0]).setAttribute('aria-pressed', String(tglMulaiIzin === x[1]));
+      $(x[0]).querySelector('small').textContent = tanggalPendek(x[1]).replace(/ \d{4}$/, '');
+    });
+    $('izin-tanggal-mulai').value = tglMulaiIzin;
+    $('izin-hari').textContent = jumlahHariIzin + ' hari';
+    $('btn-hari-kurang').disabled = jumlahHariIzin <= 1;
+    $('btn-hari-tambah').disabled = jumlahHariIzin >= maksHariIzin();
+    var teks = tglMulaiIzin ? rentangTampil(tglMulaiIzin, tglSelesaiIzin()) : '';
+    $('ringkas-tanggal').textContent = teks;
+    $('ringkas-izin').textContent = teks ? LABEL_IZIN_TAMPIL[tipeIzinTerpilih] + ' ' + jumlahHariIzin + ' hari: ' + teks : '';
+  }
+
+  function pilihTanggalIzin(iso) {
+    tglMulaiIzin = iso;
+    $('izin-error-tanggal').textContent = '';
+    gambarTanggalIzin();
+  }
+  $('btn-tgl-hari-ini').addEventListener('click', function () { pilihTanggalIzin(tanggalISO(new Date())); });
+  $('btn-tgl-besok').addEventListener('click', function () { pilihTanggalIzin(tambahHari(tanggalISO(new Date()), 1)); });
+  $('izin-tanggal-mulai').addEventListener('change', function () { pilihTanggalIzin(this.value); });
+
+  function ubahHariIzin(n) {
+    jumlahHariIzin = Math.max(1, Math.min(maksHariIzin(), jumlahHariIzin + n));
+    gambarTanggalIzin();
+  }
+  $('btn-hari-kurang').addEventListener('click', function () { ubahHariIzin(-1); });
+  $('btn-hari-tambah').addEventListener('click', function () { ubahHariIzin(1); });
+
+  $('btn-lanjut-izin').addEventListener('click', function () {
+    if (!tglMulaiIzin) {
+      $('izin-error-tanggal').textContent = 'Pilih tanggalnya dulu.';
+      return;
+    }
+    keLangkahIzin(3);
+  });
+
+  // ---- langkah 3: alasan & foto ----
+
+  $('keping-alasan').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    $('izin-alasan').value = b.textContent;
+    $('izin-error').textContent = '';
   });
 
   $('btn-pilih-foto').addEventListener('click', function () {
@@ -708,6 +839,7 @@
           $('preview-foto-izin').src = 'data:' + hasil.mime + ';base64,' + hasil.base64;
           $('preview-foto-izin').classList.remove('tersembunyi');
         }
+        $('btn-pilih-foto').classList.add('tersembunyi');
         $('btn-hapus-foto').classList.remove('tersembunyi');
       })
       .catch(function () {
@@ -726,6 +858,7 @@
     fotoSedangDiproses = false;
     fotoIzinBase64 = null;
     $('input-foto-izin').value = '';
+    $('btn-pilih-foto').classList.remove('tersembunyi');
     $('preview-foto-izin').classList.add('tersembunyi');
     $('foto-info').classList.add('tersembunyi');
     $('btn-hapus-foto').classList.add('tersembunyi');
@@ -799,46 +932,20 @@
 
   function resetFormIzin() {
     tipeIzinTerpilih = null;
-    $('izin-tipe').value = '';
-    $('izin-kuota-info').classList.add('tersembunyi');
-    $('izin-tanggal-mulai').value = '';
-    $('izin-tanggal-selesai').value = '';
+    tglMulaiIzin = '';
+    jumlahHariIzin = 1;
     $('izin-alasan').value = '';
     kosongkanFoto();
-    $('izin-error').textContent = '';
   }
 
   $('btn-kirim-izin').addEventListener('click', function () {
     var sesi = getSesi();
     if (!sesi) return mulaiSetup();
     $('izin-error').textContent = '';
-
-    if (!tipeIzinTerpilih) {
-      $('izin-error').textContent = 'Pilih jenis izin dulu.';
-      return;
-    }
-    var mulaiTgl = $('izin-tanggal-mulai').value;
-    var selesaiTgl = $('izin-tanggal-selesai').value;
-    if (!mulaiTgl || !selesaiTgl) {
-      $('izin-error').textContent = 'Tanggal mulai dan selesai wajib diisi.';
-      return;
-    }
-    if (selesaiTgl < mulaiTgl) {
-      $('izin-error').textContent = 'Tanggal selesai tidak boleh sebelum tanggal mulai.';
-      return;
-    }
-    // Validasi maks 2 hari utk Cuti di sisi frontend juga — supaya karyawan
-    // tahu SEBELUM kirim, bukan baru tahu setelah ditolak backend.
-    if (tipeIzinTerpilih === 'CUTI') {
-      var jumlahHari = Math.round((new Date(selesaiTgl) - new Date(mulaiTgl)) / 86400000) + 1;
-      if (jumlahHari > 2) {
-        $('izin-error').textContent = 'Cuti maksimal 2 hari per pengajuan.';
-        return;
-      }
-    }
+    if (!tipeIzinTerpilih || !tglMulaiIzin) return keLangkahIzin(tipeIzinTerpilih ? 2 : 1);
     var alasan = $('izin-alasan').value.trim();
     if (!alasan) {
-      $('izin-error').textContent = 'Alasan wajib diisi.';
+      $('izin-error').textContent = 'Pilih atau tulis alasannya dulu.';
       return;
     }
     // Tanpa ini, pengajuan bisa terkirim TANPA foto kalau tombol ditekan cepat.
@@ -851,14 +958,14 @@
       action: 'ajukanIzin',
       id_karyawan: sesi.id_karyawan,
       tipe_izin: tipeIzinTerpilih,
-      tanggal_mulai: mulaiTgl,
-      tanggal_selesai: selesaiTgl,
+      tanggal_mulai: tglMulaiIzin,
+      tanggal_selesai: tglSelesaiIzin(),
       alasan: alasan
     };
     if (fotoIzinBase64) {
       body.lampiran_base64 = fotoIzinBase64;
       body.lampiran_mime = fotoIzinMime;
-      body.lampiran_nama = sesi.id_karyawan + '-' + mulaiTgl;
+      body.lampiran_nama = sesi.id_karyawan + '-' + tglMulaiIzin;
     }
 
     tampilkanOverlay('Mengirim pengajuan...');
@@ -882,8 +989,7 @@
   function bukaPengajuanSaya(pesanSukses) {
     setNavAktif('nav-pengajuan');
     tampilkanLayar('layar-pengajuan-saya');
-    $('nav-bawah').classList.remove('tersembunyi');
-    $('pengajuan-pesan').textContent = pesanSukses ? 'Pengajuan berhasil dikirim. Menunggu persetujuan.' : '';
+    $('pengajuan-pesan').textContent = pesanSukses ? 'Berhasil dikirim. Tunggu persetujuan, ya.' : '';
     muatPengajuanSaya();
   }
 
@@ -899,19 +1005,18 @@
         data.pengajuan.forEach(function (p) {
           var kartu = document.createElement('div');
           kartu.className = 'kartu-pengajuan status-' + p.status.toLowerCase();
-          var rentang = p.tanggal_mulai === p.tanggal_selesai
-            ? p.tanggal_mulai
-            : p.tanggal_mulai + ' s/d ' + p.tanggal_selesai;
+          var rentang = rentangTampil(p.tanggal_mulai, p.tanggal_selesai);
           kartu.innerHTML =
             '<div class="kartu-pengajuan-atas">' +
               '<span class="label-tipe-izin">' + escapeHtml(LABEL_IZIN_TAMPIL[p.tipe_izin] || p.tipe_izin) + '</span>' +
-              '<span class="badge-status badge-' + p.status.toLowerCase() + '">' + escapeHtml(LABEL_STATUS_TAMPIL[p.status] || p.status) + '</span>' +
+              '<span class="badge badge-' + p.status.toLowerCase() + '">' + escapeHtml(LABEL_STATUS_TAMPIL[p.status] || p.status) + '</span>' +
             '</div>' +
             '<p class="kartu-pengajuan-tanggal">' + escapeHtml(rentang) + ' (' + p.jumlah_hari + ' hari)</p>' +
             '<p class="kartu-pengajuan-alasan">' + escapeHtml(p.alasan) + '</p>';
           wadah.appendChild(kartu);
         });
-      });
+      })
+      .catch(function () { $('pengajuan-pesan').textContent = pesanKoneksi(); });
   }
 
   $('nav-pengajuan').addEventListener('click', function () {
@@ -920,7 +1025,10 @@
 
   // ============ LAYAR KALENDER / RIWAYAT ============
 
+  var tanggalDipilih = ''; // tanggal yang detailnya ditampilkan
+
   function bukaRiwayat() {
+    tanggalDipilih = tanggalISO(new Date());
     setNavAktif('nav-riwayat');
     tampilkanLayar('layar-riwayat');
     renderKalender();
@@ -950,7 +1058,7 @@
     }
     var tglHariIni = tanggalISO(new Date());
     for (var t = 1; t <= jumlahHari; t++) {
-      var sel = document.createElement('div');
+      var sel = document.createElement('button');
       sel.className = 'sel-tanggal';
       sel.textContent = t;
       var iso = tahun + '-' + pad2(bulanIdx + 1) + '-' + pad2(t);
@@ -960,6 +1068,7 @@
     }
 
     var bulanParam = tahun + '-' + pad2(bulanIdx + 1);
+    gambarRingkasanBulan();
 
     // Tampilkan dari cache DULU (instan, tanpa nunggu network) kalau ada —
     // ini yang menghilangkan jeda ~3 detik saat pindah dari layar Absen ke
@@ -967,6 +1076,7 @@
     // (misal ada absen dari device lain, atau input manual admin di Sheet).
     if (riwayatCache[bulanParam]) {
       tandaiHadirDiGrid(riwayatCache[bulanParam]);
+      gambarRingkasanBulan();
     }
 
     apiGet({ action: 'riwayat', id_karyawan: sesi.id_karyawan, bulan: bulanParam })
@@ -980,6 +1090,7 @@
           bulanKalender.getFullYear() + '-' + pad2(bulanKalender.getMonth() + 1);
         if (bulanParam === bulanSekarangDitampilkan) {
           tandaiHadirDiGrid(data.records);
+          gambarRingkasanBulan();
         }
       })
       .catch(function () {
@@ -1024,6 +1135,37 @@
       sel.classList.add('hadir-' + tipeDominan.toLowerCase());
     });
   }
+
+  // Angka di atas kalender + keterangan tanggal yang sedang dipilih.
+  function gambarRingkasanBulan() {
+    var bulan = tanggalISO(bulanKalender).substring(0, 7);
+    var records = riwayatCache[bulan] || [];
+    function jumlah(tipe) {
+      var unik = {};
+      records.forEach(function (r) { if (tipe.indexOf(r.tipe_absen) !== -1) unik[r.tanggal] = true; });
+      return Object.keys(unik).length;
+    }
+    $('hitung-masuk').textContent = jumlah(['MASUK']);
+    $('hitung-izin').textContent = jumlah(['IZIN', 'SAKIT']);
+    $('hitung-cuti').textContent = jumlah(['CUTI']);
+
+    $('kalender-grid').querySelectorAll('.sel-tanggal').forEach(function (el) {
+      el.classList.toggle('dipilih', el.getAttribute('data-tanggal') === tanggalDipilih);
+    });
+    var tampil = tanggalDipilih.substring(0, 7) === bulan;
+    $('detail-tanggal').textContent = tampil ? formatTanggalIndonesia(dariISO(tanggalDipilih)) : NAMA_BULAN[bulanKalender.getMonth()];
+    var isi = records
+      .filter(function (r) { return r.tanggal === tanggalDipilih; })
+      .map(function (r) { return LABEL_IZIN_TAMPIL[r.tipe_absen] || (r.tipe_absen === 'MASUK' ? 'Masuk ' : 'Pulang ') + jamPendek(r.waktu); });
+    $('detail-isi').textContent = !tampil ? 'Ketuk tanggal untuk melihat jamnya' : isi.length ? isi.join(', ') : 'Tidak ada catatan';
+  }
+
+  $('kalender-grid').addEventListener('click', function (e) {
+    var sel = e.target.closest('[data-tanggal]');
+    if (!sel) return;
+    tanggalDipilih = sel.getAttribute('data-tanggal');
+    gambarRingkasanBulan();
+  });
 
   function simpanKeCacheRiwayat(idKaryawan, record) {
     var bulan = record.tanggal.substring(0, 7);

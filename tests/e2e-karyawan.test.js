@@ -88,6 +88,7 @@ function buatDevice(localStorageAwal, geoSukses) {
       }
     }
   };
+  win.scrollTo = function () { };
   win.eval(CONFIG_JS);
   win.eval(APP_JS);
   return win;
@@ -116,10 +117,7 @@ function klik(win, id) {
 // TIDAK akan menyusul timer 150ms itu, jadi wajib nunggu waktu asli di sini.
 async function setupKaryawanBaru(win, idKaryawan, pin) {
   await tick(8); // tunggu getKaryawan awal + render dropdown
-  var select = $(win, 'pilih-nama');
-  select.value = idKaryawan;
-  select.dispatchEvent(new win.Event('change', { bubbles: true }));
-  klik(win, 'btn-lanjut-nama');
+  pilihNama(win, idKaryawan);
   // ketik PIN 2x (buat + konfirmasi)
   ketikPin(win, pin);
   await tunggu(250);
@@ -127,6 +125,14 @@ async function setupKaryawanBaru(win, idKaryawan, pin) {
   await tunggu(250);
   await tick(8);
 }
+
+function klikSel(win, sel) {
+  var el = win.document.querySelector(sel);
+  assert.ok(el, 'elemen tidak ada: ' + sel);
+  el.dispatchEvent(new win.Event('click', { bubbles: true }));
+}
+
+function pilihNama(win, id) { klikSel(win, '.kartu-nama[data-id="' + id + '"]'); }
 
 function ketikPin(win, pin) {
   pin.split('').forEach(function (digit) {
@@ -153,27 +159,32 @@ function setInputValue(win, id, value) {
   el.dispatchEvent(new win.Event('change', { bubbles: true }));
 }
 
-// Jenis izin sekarang dropdown <select id="izin-tipe"> (bukan chip tombol
-// sejak Fase 3, 2026-08-07).
-async function ajukanIzin(win, tipe, mulai, selesai, alasan) {
+// Tiga langkah: jenis → tanggal & jumlah hari → alasan
+async function isiIzin(win, tipe, mulai, jumlahHari, alasan) {
   klik(win, 'btn-buka-ajukan-izin');
   await tick(3);
-  setInputValue(win, 'izin-tipe', tipe);
+  klikSel(win, '.pilih-izin[data-izin="' + tipe + '"]');
   setInputValue(win, 'izin-tanggal-mulai', mulai);
-  setInputValue(win, 'izin-tanggal-selesai', selesai);
-  setInputValue(win, 'izin-alasan', alasan);
+  for (var i = 1; i < jumlahHari; i++) klik(win, 'btn-hari-tambah');
+  klik(win, 'btn-lanjut-izin');
+  if (alasan) setInputValue(win, 'izin-alasan', alasan);
+}
+
+async function ajukanIzin(win, tipe, mulai, jumlahHari, alasan) {
+  await isiIzin(win, tipe, mulai, jumlahHari, alasan);
   klik(win, 'btn-kirim-izin');
   await tick(8);
 }
 
+function terlihat(win, id) { return !$(win, id).classList.contains('tersembunyi'); }
+
 // ===================== TEST =====================
 
 (async function () {
-  await test_run('App load: dropdown terisi 2 karyawan aktif', async function () {
+  await test_run('App load: 2 karyawan aktif tampil sebagai kartu nama', async function () {
     var win = buatDevice();
     await tick(8);
-    var select = $(win, 'pilih-nama');
-    assert.strictEqual(select.options.length, 3); // placeholder + 2 karyawan
+    assert.strictEqual(win.document.querySelectorAll('.kartu-nama').length, 2);
     assert.strictEqual($(win, 'layar-setup').classList.contains('aktif'), true);
   });
 
@@ -190,8 +201,8 @@ async function ajukanIzin(win, tipe, mulai, selesai, alasan) {
   await test_run('PIN tidak sama saat konfirmasi → error, kembali ke langkah buat PIN', async function () {
     var win = buatDevice();
     await tick(8);
-    $(win, 'pilih-nama').value = 'MBK001';
-    klik(win, 'btn-lanjut-nama');
+    pilihNama(win, 'MBK001');
+    assert.strictEqual($(win, 'layar-pin').classList.contains('aktif'), true);
     ketikPin(win, '1111');
     await tunggu(250);
     ketikPin(win, '2222');
@@ -233,7 +244,7 @@ async function ajukanIzin(win, tipe, mulai, selesai, alasan) {
     await tick(3);
     klik(win, 'btn-konfirmasi-ya');
     await tick(5);
-    assert.ok(/izin lokasi ditolak/i.test($(win, 'status-absen').textContent));
+    assert.ok(/izin lokasi ditolak/i.test($(win, 'pesan-absen').textContent));
     assert.strictEqual($(win, 'btn-absen-masuk').disabled, false);
   });
 
@@ -296,79 +307,129 @@ async function ajukanIzin(win, tipe, mulai, selesai, alasan) {
 
   // ===================== AJUKAN IZIN (dropdown, back button, kuota cuti) =====================
 
-  await test_run('Ajukan Izin: dropdown Jenis Izin cuma berisi Cuti/Sakit/Izin (Off sudah dihapus)', async function () {
+  await test_run('Ajukan Izin: pilihan jenis hanya Sakit/Izin/Cuti', async function () {
     var win = buatDevice();
     await setupKaryawanBaru(win, 'MBK001', '1234');
     klik(win, 'btn-buka-ajukan-izin');
-    await tick(3);
-    var opsi = Array.prototype.map.call($(win, 'izin-tipe').options, function (o) { return o.value; });
-    assert.deepStrictEqual(opsi, ['', 'CUTI', 'SAKIT', 'IZIN']);
+    var opsi = Array.prototype.map.call(win.document.querySelectorAll('.pilih-izin'), function (o) { return o.getAttribute('data-izin'); });
+    assert.deepStrictEqual(opsi, ['SAKIT', 'IZIN', 'CUTI']);
   });
 
   await test_run('Ajukan Izin: submit CUTI 2 hari sukses → masuk ke Pengajuan Saya berstatus Menunggu', async function () {
     var win = buatDevice();
     await setupKaryawanBaru(win, 'MBK001', '1234');
-    await ajukanIzin(win, 'CUTI', '2026-08-10', '2026-08-11', 'Pulang kampung');
+    await ajukanIzin(win, 'CUTI', '2026-08-10', 2, 'Pulang kampung');
     assert.strictEqual($(win, 'layar-pengajuan-saya').classList.contains('aktif'), true);
     assert.ok(/berhasil dikirim/i.test($(win, 'pengajuan-pesan').textContent));
     var kartu = win.document.querySelectorAll('.kartu-pengajuan');
     assert.strictEqual(kartu.length, 1);
+    var baris = backend.getSheetData('Pengajuan')[1];
+    assert.deepStrictEqual([baris[4], baris[5]], ['2026-08-10', '2026-08-11']);
+    assert.ok(kartu[0].textContent.indexOf('Sen, 10 Agu sampai Sel, 11 Agu 2026') !== -1);
     assert.ok(kartu[0].textContent.indexOf('Cuti') !== -1);
     assert.ok(kartu[0].textContent.indexOf('Menunggu') !== -1);
   });
 
-  await test_run('Ajukan Izin: CUTI lebih dari 2 hari ditolak di frontend sebelum kirim ke server', async function () {
-    var win = buatDevice();
-    await setupKaryawanBaru(win, 'MBK001', '1234');
-    await ajukanIzin(win, 'CUTI', '2026-08-10', '2026-08-13', 'Liburan panjang');
-    assert.ok(/maksimal 2 hari/i.test($(win, 'izin-error').textContent));
-    assert.strictEqual($(win, 'layar-ajukan-izin').classList.contains('aktif'), true); // belum pindah layar
-    var rows = backend.getSheetData('Pengajuan');
-    assert.strictEqual(rows.length, 1); // cuma header — tidak terkirim ke backend
-  });
-
-  await test_run('Ajukan Izin: alasan kosong ditolak di frontend sebelum kirim ke server', async function () {
+  await test_run('Ajukan Izin: CUTI tidak bisa lebih dari 2 hari, termasuk setelah pindah jenis', async function () {
     var win = buatDevice();
     await setupKaryawanBaru(win, 'MBK001', '1234');
     klik(win, 'btn-buka-ajukan-izin');
-    await tick(3);
-    setInputValue(win, 'izin-tipe', 'SAKIT');
-    setInputValue(win, 'izin-tanggal-mulai', '2026-08-10');
+    klikSel(win, '.pilih-izin[data-izin="SAKIT"]');
+    for (var i = 0; i < 4; i++) klik(win, 'btn-hari-tambah');
+    assert.strictEqual($(win, 'izin-hari').textContent, '5 hari');
+    klik(win, 'btn-kembali-izin');
+    klikSel(win, '.pilih-izin[data-izin="CUTI"]');
+    assert.strictEqual($(win, 'izin-hari').textContent, '2 hari');
+    assert.strictEqual($(win, 'btn-hari-tambah').disabled, true);
+  });
+
+  await test_run('Ajukan Izin: tanggal wajib dipilih, alasan kosong ditolak sebelum kirim ke server', async function () {
+    var win = buatDevice();
+    await setupKaryawanBaru(win, 'MBK001', '1234');
+    klik(win, 'btn-buka-ajukan-izin');
+    klikSel(win, '.pilih-izin[data-izin="SAKIT"]');
+    klik(win, 'btn-lanjut-izin');
+    assert.ok(/tanggal/i.test($(win, 'izin-error-tanggal').textContent));
+    assert.strictEqual(terlihat(win, 'langkah-2'), true);
+    klik(win, 'btn-tgl-besok');
+    klik(win, 'btn-lanjut-izin');
     klik(win, 'btn-kirim-izin');
     await tick(3);
     assert.ok(/alasan/i.test($(win, 'izin-error').textContent));
-    assert.strictEqual($(win, 'layar-ajukan-izin').classList.contains('aktif'), true); // belum pindah layar
+    assert.strictEqual(backend.getSheetData('Pengajuan').length, 1); // cuma header
   });
 
-  await test_run('Ajukan Izin: pilih tanggal mulai otomatis mengisi tanggal selesai kalau masih kosong', async function () {
+  await test_run('Ajukan Izin: tombol Besok + ketuk alasan cukup untuk kirim tanpa mengetik', async function () {
     var win = buatDevice();
     await setupKaryawanBaru(win, 'MBK001', '1234');
     klik(win, 'btn-buka-ajukan-izin');
-    await tick(3);
-    setInputValue(win, 'izin-tanggal-mulai', '2026-08-15');
-    assert.strictEqual($(win, 'izin-tanggal-selesai').value, '2026-08-15');
-  });
-
-  await test_run('Ajukan Izin: pilih CUTI menampilkan info sisa kuota cuti', async function () {
-    var win = buatDevice();
-    await setupKaryawanBaru(win, 'MBK001', '1234');
-    klik(win, 'btn-buka-ajukan-izin');
-    await tick(3);
-    setInputValue(win, 'izin-tipe', 'CUTI');
+    klikSel(win, '.pilih-izin[data-izin="SAKIT"]');
+    klik(win, 'btn-tgl-besok');
+    klik(win, 'btn-hari-tambah');
+    klik(win, 'btn-hari-tambah'); // 31 Jul + 3 hari → melewati akhir bulan
+    klik(win, 'btn-lanjut-izin');
+    klikSel(win, '#keping-alasan button');
+    klik(win, 'btn-kirim-izin');
     await tick(8);
-    assert.strictEqual($(win, 'izin-kuota-info').classList.contains('tersembunyi'), false);
-    assert.ok(/sisa kuota cuti/i.test($(win, 'izin-kuota-info').textContent));
+    var baris = backend.getSheetData('Pengajuan')[1];
+    assert.deepStrictEqual([baris[3], baris[4], baris[5], baris[7]], ['SAKIT', '2026-07-31', '2026-08-02', 'Demam']);
   });
 
-  await test_run('Ajukan Izin: tombol back (panah) di header kembali ke layar Absen, sama seperti Batal', async function () {
+  await test_run('Ajukan Izin: pilih CUTI menampilkan sisa jatah cuti', async function () {
     var win = buatDevice();
     await setupKaryawanBaru(win, 'MBK001', '1234');
     klik(win, 'btn-buka-ajukan-izin');
-    await tick(3);
-    assert.strictEqual($(win, 'layar-ajukan-izin').classList.contains('aktif'), true);
+    klikSel(win, '.pilih-izin[data-izin="CUTI"]');
+    await tick(8);
+    assert.strictEqual(terlihat(win, 'izin-kuota-info'), true);
+    assert.ok(/sisa jatah cuti/i.test($(win, 'izin-kuota-info').textContent));
+  });
+
+  await test_run('Ajukan Izin: tombol kembali mundur satu langkah, lalu ke layar asal', async function () {
+    var win = buatDevice();
+    await setupKaryawanBaru(win, 'MBK001', '1234');
+    await isiIzin(win, 'IZIN', '2026-08-10', 1);
+    assert.strictEqual(terlihat(win, 'langkah-3'), true);
     klik(win, 'btn-kembali-izin');
-    await tick(3);
+    assert.strictEqual(terlihat(win, 'langkah-2'), true);
+    klik(win, 'btn-kembali-izin');
+    klik(win, 'btn-kembali-izin');
     assert.strictEqual($(win, 'layar-absen').classList.contains('aktif'), true);
+    klik(win, 'nav-pengajuan');
+    klik(win, 'btn-ajukan-dari-daftar');
+    klik(win, 'btn-kembali-izin');
+    assert.strictEqual($(win, 'layar-pengajuan-saya').classList.contains('aktif'), true);
+  });
+
+  await test_run('Lupa absen pulang kemarin: Masuk tetap utama, Pulang jadi tombol susulan', async function () {
+    backend.setNow(new Date('2026-07-29T01:00:00.000Z')); // kemarin 08.00 WIB
+    backend.doPost({ action: 'absen', id_karyawan: 'MBK001', tipe_absen: 'MASUK', lat: -7.6, lng: 110.8 });
+    backend.setNow(new Date('2026-07-30T02:00:00.000Z'));
+    var win = buatDevice();
+    await setupKaryawanBaru(win, 'MBK001', '1234');
+    assert.strictEqual($(win, 'btn-absen-masuk').disabled, false);
+    assert.strictEqual($(win, 'btn-absen-pulang').classList.contains('susulan'), true);
+    assert.ok(/belum absen pulang/i.test($(win, 'status-absen').textContent));
+    assert.strictEqual($(win, 'jam-masuk').textContent, 'Belum');
+    await tekanTombolAbsen(win, 'btn-absen-masuk');
+    klik(win, 'btn-sukses-ok');
+    assert.strictEqual($(win, 'jam-masuk').textContent, '09.00');
+    assert.strictEqual($(win, 'btn-absen-pulang').classList.contains('susulan'), false);
+    assert.strictEqual($(win, 'btn-absen-pulang').disabled, false);
+  });
+
+  await test_run('Riwayat: jumlah hari & jam pada tanggal terpilih tampil, tanpa menyebut terlambat', async function () {
+    var win = buatDevice();
+    await setupKaryawanBaru(win, 'MBK001', '1234');
+    await tekanTombolAbsen(win, 'btn-absen-masuk');
+    klik(win, 'btn-sukses-ok');
+    klik(win, 'nav-riwayat');
+    await tick(8);
+    assert.strictEqual($(win, 'hitung-masuk').textContent, '1');
+    assert.strictEqual($(win, 'detail-isi').textContent, 'Masuk 09.00');
+    klikSel(win, '[data-tanggal="2026-07-01"]');
+    assert.strictEqual($(win, 'detail-isi').textContent, 'Tidak ada catatan');
+    assert.ok(!/terlambat/i.test(HTML + APP_JS));
   });
 
   // jsdom tidak bisa membuka gambar, jadi Image diganti: selalu gagal dibuka
@@ -380,12 +441,7 @@ async function ajukanIzin(win, tipe, mulai, selesai, alasan) {
       var img = this;
       Object.defineProperty(img, 'src', { set: function () { setTimeout(function () { img.onerror(new Error('format')); }, 0); } });
     };
-    klik(win, 'btn-buka-ajukan-izin');
-    await tick(3);
-    setInputValue(win, 'izin-tipe', 'SAKIT');
-    setInputValue(win, 'izin-tanggal-mulai', '2026-08-20');
-    setInputValue(win, 'izin-tanggal-selesai', '2026-08-20');
-    setInputValue(win, 'izin-alasan', 'Vertigo');
+    await isiIzin(win, 'SAKIT', '2026-08-20', 1, 'Vertigo');
     var input = $(win, 'input-foto-izin');
     Object.defineProperty(input, 'files', { value: [new win.File([isi], nama)], configurable: true });
     input.dispatchEvent(new win.Event('change', { bubbles: true }));
@@ -456,7 +512,7 @@ async function ajukanIzin(win, tipe, mulai, selesai, alasan) {
 
   console.log('');
   console.log(total - gagal + '/' + total + ' test e2e karyawan PASS');
-  if (gagal > 0) process.exit(1);
+  process.exit(gagal > 0 ? 1 : 0); // jam berjalan di aplikasi menahan proses tetap hidup
 })();
 
 async function test_run(nama, fn) {

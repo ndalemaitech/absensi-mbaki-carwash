@@ -74,7 +74,7 @@ function buatDevice(localStorageAwal) {
   Object.defineProperty(win, 'localStorage', { value: localStorageAwal || makeLocalStorage(), configurable: true });
   win.fetch = makeFetchMock();
   win.confirm = function () { return true; };
-  win.alert = function () { };
+  win.scrollTo = function () { };
   win.eval(CONFIG_JS);
   win.eval(ADMIN_JS);
   return win;
@@ -90,12 +90,13 @@ function tick(n) {
 function $(win, id) { return win.document.getElementById(id); }
 function klik(win, id) { $(win, id).dispatchEvent(new win.Event('click', { bubbles: true })); }
 
+function pilihAkun(win, id) {
+  win.document.querySelector('.pilih-akun[data-id="' + id + '"]').dispatchEvent(new win.Event('click', { bubbles: true }));
+}
+
 async function loginAdmin(win, idAdmin, pin) {
   await tick(8);
-  var select = $(win, 'admin-pilih-akun');
-  select.value = idAdmin;
-  select.dispatchEvent(new win.Event('change', { bubbles: true }));
-  klik(win, 'admin-btn-lanjut-akun');
+  pilihAkun(win, idAdmin);
   $(win, 'admin-pin-input').value = pin;
   klik(win, 'admin-btn-kirim-pin');
   await tick(8);
@@ -124,8 +125,7 @@ async function test_run(nama, fn) {
   await test_run('Dropdown login terisi 3 akun admin awal', async function () {
     var win = buatDevice();
     await tick(8);
-    var select = $(win, 'admin-pilih-akun');
-    assert.strictEqual(select.options.length, 4); // placeholder + 3 admin
+    assert.strictEqual(win.document.querySelectorAll('.pilih-akun').length, 3);
   });
 
   await test_run('Login pertama Owner: buat PIN, dashboard tampil semua tab termasuk Kuota Cuti', async function () {
@@ -134,7 +134,7 @@ async function test_run(nama, fn) {
     assert.strictEqual($(win, 'admin-layar-dashboard').classList.contains('admin-layar-aktif'), true);
     assert.strictEqual($(win, 'admin-nama-aktif').textContent, 'Owner Uji');
     assert.strictEqual($(win, 'admin-role-aktif').textContent, 'Owner');
-    ['pengajuan', 'rekap', 'kuota', 'akun', 'pin'].forEach(function (tab) {
+    ['beranda', 'pengajuan', 'rekap', 'kuota', 'akun', 'pin'].forEach(function (tab) {
       var el = win.document.querySelector('.admin-tab-item[data-tab="' + tab + '"]');
       assert.strictEqual(el.classList.contains('admin-tab-tersembunyi'), false, tab + ' harusnya tampil utk Owner');
     });
@@ -161,9 +161,7 @@ async function test_run(nama, fn) {
   await test_run('PIN salah saat login ditolak dengan pesan error', async function () {
     var win = buatDevice();
     await tick(8);
-    $(win, 'admin-pilih-akun').value = 'ADM001';
-    $(win, 'admin-pilih-akun').dispatchEvent(new win.Event('change', { bubbles: true }));
-    klik(win, 'admin-btn-lanjut-akun');
+    pilihAkun(win, 'ADM001');
     backend.doPost({ action: 'adminLogin', id_admin: 'ADM001', pin: '1111' });
     $(win, 'admin-pin-input').value = '9999';
     klik(win, 'admin-btn-kirim-pin');
@@ -179,7 +177,7 @@ async function test_run(nama, fn) {
     await loginAdmin(win, 'ADM001', '1111');
     pindahTabUji(win, 'pengajuan');
     await tick(8);
-    var baris = win.document.querySelectorAll('#admin-pengajuan-tbody tr');
+    var baris = win.document.querySelectorAll('.kartu-ajuan');
     assert.strictEqual(baris.length, 0);
     assert.strictEqual($(win, 'admin-pengajuan-kosong').classList.contains('tersembunyi'), false);
   });
@@ -190,16 +188,16 @@ async function test_run(nama, fn) {
     await loginAdmin(win, 'ADM001', '1111');
     pindahTabUji(win, 'pengajuan');
     await tick(8);
-    var baris = win.document.querySelectorAll('#admin-pengajuan-tbody tr');
+    var baris = win.document.querySelectorAll('.kartu-ajuan');
     assert.strictEqual(baris.length, 1);
     assert.ok(baris[0].textContent.indexOf('Cuti') !== -1);
     assert.ok(baris[0].querySelector('.admin-btn-setujui'));
     // Kolom Sisa Kuota Cuti muncul (walau MBK001 blm 1 thn kerja jadi 0 hari)
-    assert.ok(/hari/i.test(baris[0].cells[5].textContent));
+    assert.ok(/hari/i.test(baris[0].querySelector('.ajuan-kuota').textContent));
 
     win.document.querySelector('.admin-btn-setujui').dispatchEvent(new win.Event('click', { bubbles: true }));
     await tick(8);
-    var barisSetelah = win.document.querySelectorAll('#admin-pengajuan-tbody tr');
+    var barisSetelah = win.document.querySelectorAll('.kartu-ajuan');
     assert.strictEqual(barisSetelah.length, 0);
 
     var rowsPengajuan = backend.getSheetData('Pengajuan');
@@ -228,7 +226,7 @@ async function test_run(nama, fn) {
     await loginAdmin(win, 'ADM003', '3333');
     pindahTabUji(win, 'pengajuan');
     await tick(8);
-    var baris = win.document.querySelectorAll('#admin-pengajuan-tbody tr');
+    var baris = win.document.querySelectorAll('.kartu-ajuan');
     assert.strictEqual(baris.length, 1);
     assert.strictEqual(baris[0].querySelector('.admin-btn-setujui'), null);
     assert.strictEqual($(win, 'admin-pengajuan-readonly-note').classList.contains('tersembunyi'), false);
@@ -460,12 +458,12 @@ async function test_run(nama, fn) {
     await loginAdmin(win, 'ADM001', '1111');
     pindahTabUji(win, 'pengajuan');
     await tick(8);
-    assert.strictEqual(teksBaris('admin-pengajuan-tbody', win).length, 2);
+    assert.strictEqual(win.document.querySelectorAll('.kartu-ajuan').length, 2);
     pilihDivisi(win, 'admin-filter-divisi-pengajuan', 'DIVISI B');
-    var tampil = win.document.querySelectorAll('#admin-pengajuan-tbody tr');
+    var tampil = win.document.querySelectorAll('.kartu-ajuan');
     assert.strictEqual(tampil.length, 1);
-    assert.strictEqual(tampil[0].cells[0].textContent, 'Test Karyawan');
-    assert.strictEqual(tampil[0].cells[1].textContent, 'DIVISI B');
+    assert.strictEqual(tampil[0].querySelector('h3').textContent, 'Test Karyawan');
+    assert.strictEqual(tampil[0].querySelector('.khusus-divisi').textContent, 'DIVISI B');
     assert.ok(tampil[0].querySelector('.admin-btn-setujui'));
     tampil[0].querySelector('.admin-btn-setujui').dispatchEvent(new win.Event('click', { bubbles: true }));
     await tick(8);
@@ -497,7 +495,42 @@ async function test_run(nama, fn) {
     var tk = Array.prototype.filter.call(baris, function (tr) { return tr.cells[0].textContent === 'Test Karyawan'; })[0];
     assert.strictEqual(tk.cells[1].textContent, '—');
   });
+
+  await test_run('Hari ini: keadaan tiap karyawan, tanda luar lokasi, dan papan bulan', async function () {
+    backend.doPost({ action: 'absen', id_karyawan: 'MBK001', tipe_absen: 'MASUK', lat: -7.7, lng: 110.8 }); // jauh dari lokasi
+    var buat = backend.doPost({ action: 'ajukanIzin', id_karyawan: 'MBK002', tipe_izin: 'SAKIT', tanggal_mulai: '2026-07-30', tanggal_selesai: '2026-07-30', alasan: 'Demam' });
+    backend.doPost({ action: 'putuskanPengajuan', actor_id_admin: 'ADM001', id_pengajuan: buat.id_pengajuan, keputusan: 'DISETUJUI' });
+    var win = buatDevice();
+    await loginAdmin(win, 'ADM001', '1111');
+    await tick(12);
+    var orang = {};
+    win.document.querySelectorAll('.orang').forEach(function (o) { orang[o.querySelector('h3').textContent] = o; });
+    assert.ok(orang['Test Satu'].classList.contains('bekerja'));
+    assert.ok(/09\.00/.test(orang['Test Satu'].textContent));
+    assert.ok(/luar lokasi/i.test(orang['Test Satu'].textContent));
+    assert.ok(orang['Test Karyawan'].classList.contains('libur'));
+    assert.strictEqual(win.document.querySelectorAll('#admin-papan tbody tr').length, 2);
+    assert.strictEqual(win.document.querySelectorAll('#admin-papan thead th').length, 31);
+    assert.strictEqual(win.document.querySelectorAll('#admin-papan .k-sakit').length, 1);
+    klik(win, 'admin-papan-prev');
+    await tick(12);
+    assert.strictEqual($(win, 'admin-papan-bulan').textContent, 'Juni 2026');
+    assert.strictEqual(win.document.querySelectorAll('#admin-papan thead th').length, 30);
+    assert.ok(win.document.querySelector('.orang.bekerja')); // kartu hari ini tidak ikut berubah
+  });
+
+  await test_run('Menu Pengajuan menampilkan jumlah yang menunggu; tanpa divisi, kolom divisi disembunyikan', async function () {
+    backend.getSheetData('Karyawan')[1][6] = '';
+    backend.getSheetData('Karyawan')[2][6] = '';
+    backend.doPost({ action: 'ajukanIzin', id_karyawan: 'MBK001', tipe_izin: 'SAKIT', tanggal_mulai: '2026-08-05', tanggal_selesai: '2026-08-05', alasan: 'Demam' });
+    var win = buatDevice();
+    await loginAdmin(win, 'ADM001', '1111');
+    assert.strictEqual($(win, 'admin-jumlah-pengajuan').textContent, '1');
+    assert.strictEqual($(win, 'admin-jumlah-pengajuan').classList.contains('tersembunyi'), false);
+    assert.strictEqual(win.document.body.classList.contains('tanpa-divisi'), true);
+  });
+
   console.log('');
   console.log(total - gagal + '/' + total + ' test e2e admin PASS');
-  if (gagal > 0) process.exit(1);
+  process.exit(gagal > 0 ? 1 : 0);
 })();

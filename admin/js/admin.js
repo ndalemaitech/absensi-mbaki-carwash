@@ -12,7 +12,7 @@
   // ============ STATE ============
   var daftarAdmin = [];
   var daftarKaryawanAktif = [];
-  var sedangMuatDaftarKaryawan = false;
+  var janjiKaryawan = null; // satu permintaan dipakai bersama semua tab
   // Data mentah terakhir tiap tab — filter divisi dijalankan di sisi browser
   // (tanpa fetch ulang), jadi disimpan di sini lalu digambar ulang.
   var dataPengajuan = [];
@@ -20,7 +20,8 @@
   var dataKuota = [];
   var adminTerpilih = null; // saat proses login, sebelum PIN dikirim
   var sesiAdmin = null; // profil lengkap admin yang sedang login
-  var tabAktifSekarang = 'pengajuan';
+  var dashboardSiap = false;
+  var tabAktifSekarang = 'beranda';
 
   var LABEL_ROLE = { OWNER: 'Owner', HR: 'HR', REKAP: 'Rekap' };
   var LABEL_IZIN_TAMPIL = { CUTI: 'Cuti', SAKIT: 'Sakit', IZIN: 'Izin' };
@@ -48,6 +49,28 @@
   }
 
   function pesanKoneksi() { return 'Tidak bisa terhubung. Cek internet lalu coba lagi.'; }
+
+  // Pesan singkat di bawah layar, pengganti kotak alert() browser.
+  var timerPesan = null;
+  function kabari(teks, gagal) {
+    var el = $('admin-pesan');
+    el.textContent = teks;
+    el.className = 'pesan-apung tampil' + (gagal ? ' gagal' : '');
+    clearTimeout(timerPesan);
+    timerPesan = setTimeout(function () { el.classList.remove('tampil'); }, gagal || teks.length > 60 ? 7000 : 3500);
+  }
+
+  var NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  function dua(n) { return (n < 10 ? '0' : '') + n; }
+  function isoTanggal(d) { return d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate()); }
+  function dariISO(iso) { var b = String(iso).split('-'); return new Date(+b[0], b[1] - 1, +b[2]); }
+  function tglTampil(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '—';
+    var d = dariISO(iso);
+    return d.getDate() + ' ' + NAMA_BULAN[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear();
+  }
+  function jamTampil(w) { return String(w).substring(0, 5).replace(':', '.'); }
 
   function getSesi() {
     try { return JSON.parse(localStorage.getItem(KUNCI_SESI_ADMIN)); } catch (e) { return null; }
@@ -86,7 +109,7 @@
 
   function mulai() {
     if (typeof API_URL === 'undefined' || API_URL.indexOf('PASTE_URL') !== -1) {
-      alert('Aplikasi belum dikonfigurasi. (Developer: isi API_URL di js/config.js)');
+      $('admin-login-error').textContent = 'Aplikasi belum dikonfigurasi. (Developer: isi API_URL di js/config.js)';
       return;
     }
     var sesi = getSesi();
@@ -125,32 +148,31 @@
   // ============ LOGIN ============
 
   function muatDaftarUntukLogin() {
+    $('admin-login-error').textContent = '';
+    $('admin-login-pin').classList.add('tersembunyi');
+    $('admin-login-pilih').classList.remove('tersembunyi');
     tampilkanAdminLayar('admin-layar-login');
     apiGet({ action: 'getDaftarAdmin' })
       .then(function (data) {
         if (!data.ok) throw new Error(data.error);
         daftarAdmin = data.admin.filter(function (a) { return a.status.toLowerCase() === 'aktif'; });
-        var select = $('admin-pilih-akun');
-        select.innerHTML = '<option value="">-- Pilih akun --</option>';
+        var wadah = $('admin-daftar-akun');
+        wadah.innerHTML = '';
         daftarAdmin.forEach(function (a) {
-          var opt = document.createElement('option');
-          opt.value = a.id_admin;
-          opt.textContent = a.nama + ' (' + (LABEL_ROLE[a.role] || a.role) + ')';
-          select.appendChild(opt);
+          var btn = document.createElement('button');
+          btn.className = 'pilih-akun';
+          btn.setAttribute('data-id', a.id_admin);
+          btn.innerHTML = '<span><strong>' + escapeHtml(a.nama) + '</strong><small>' + escapeHtml(LABEL_ROLE[a.role] || a.role) + '</small></span><svg class="ikon"><use href="#i-kanan" /></svg>';
+          wadah.appendChild(btn);
         });
       })
-      .catch(function () {
-        // biarkan dropdown kosong, admin bisa refresh manual
-      });
+      .catch(function () { $('admin-login-error').textContent = pesanKoneksi() + ' Muat ulang halaman ini.'; });
   }
 
-  $('admin-pilih-akun').addEventListener('change', function () {
-    $('admin-btn-lanjut-akun').disabled = !this.value;
-  });
-
-  $('admin-btn-lanjut-akun').addEventListener('click', function () {
-    var id = $('admin-pilih-akun').value;
-    adminTerpilih = daftarAdmin.filter(function (a) { return a.id_admin === id; })[0];
+  $('admin-daftar-akun').addEventListener('click', function (e) {
+    var btn = e.target.closest('.pilih-akun');
+    if (!btn) return;
+    adminTerpilih = daftarAdmin.filter(function (a) { return a.id_admin === btn.getAttribute('data-id'); })[0];
     if (!adminTerpilih) return;
     $('admin-pin-nama-terpilih').textContent = adminTerpilih.nama;
     $('admin-pin-instruksi').textContent = adminTerpilih.perlu_pin_baru ? 'Buat PIN baru (4 angka)' : 'Masukkan PIN Anda';
@@ -172,8 +194,10 @@
       $('admin-pin-error').textContent = 'PIN harus 4 angka.';
       return;
     }
+    $('admin-btn-kirim-pin').disabled = true;
     apiPost({ action: 'adminLogin', id_admin: adminTerpilih.id_admin, pin: pin })
       .then(function (data) {
+        $('admin-btn-kirim-pin').disabled = false;
         if (!data.ok) {
           $('admin-pin-error').textContent = data.error || 'Gagal. Coba lagi.';
           $('admin-pin-input').value = '';
@@ -183,6 +207,7 @@
         bukaDashboard(data, false);
       })
       .catch(function () {
+        $('admin-btn-kirim-pin').disabled = false;
         $('admin-pin-error').textContent = pesanKoneksi();
       });
   }
@@ -196,15 +221,16 @@
     hapusSesi();
     localStorage.removeItem(KUNCI_CACHE_PROFIL);
     sesiAdmin = null;
+    dashboardSiap = false;
     muatDaftarUntukLogin();
   });
 
   $('admin-btn-refresh').addEventListener('click', function () {
     this.classList.add('berputar');
     var btn = this;
-    if (sesiAdmin) muatDataTab(tabAktifSekarang);
+    janjiKaryawan = null;
     var sesi = getSesi();
-    if (sesi) validasiSesi(sesi);
+    if (sesi) validasiSesi(sesi); // sekaligus memuat ulang tab yang sedang dibuka
     setTimeout(function () { btn.classList.remove('berputar'); }, 500);
   });
 
@@ -222,18 +248,21 @@
 
     // Sembunyikan tab yang bukan wewenang admin ini. "pin" (ganti PIN
     // sendiri) selalu tampil untuk siapa pun yg login.
+    aturVisibilitasTab('beranda', bolehAkses('izin_lihat_rekap_gaji'));
     aturVisibilitasTab('pengajuan', bolehAkses('izin_lihat_pengajuan'));
     aturVisibilitasTab('rekap', bolehAkses('izin_lihat_rekap_gaji'));
     aturVisibilitasTab('kuota', sesiAdmin.role === 'OWNER');
     aturVisibilitasTab('akun', sesiAdmin.role === 'OWNER');
 
-    if (!optimis || !document.querySelector('.admin-tab-item.aktif:not(.admin-tab-tersembunyi)')) {
-      var tabPertama = document.querySelector('.admin-tab-item:not(.admin-tab-tersembunyi)');
-      if (tabPertama) pindahTab(tabPertama.getAttribute('data-tab'));
+    // Tab yang sedang dibuka dipertahankan, kecuali izinnya sudah dicabut.
+    if (!document.querySelector('.admin-tab-item.aktif:not(.admin-tab-tersembunyi)')) {
+      pindahTab(document.querySelector('.admin-tab-item:not(.admin-tab-tersembunyi)').getAttribute('data-tab'));
+    } else if (!optimis || !dashboardSiap) {
+      muatDataTab(tabAktifSekarang);
     }
-
+    dashboardSiap = true;
+    if (tabAktifSekarang !== 'pengajuan') muatAntreanPengajuan(); // angka di menu
     tampilkanAdminLayar('admin-layar-dashboard');
-    muatDataTab(tabAktifSekarang);
   }
 
   function aturVisibilitasTab(nama, tampil) {
@@ -244,11 +273,14 @@
   function pindahTab(nama) {
     tabAktifSekarang = nama;
     document.querySelectorAll('.admin-tab-item').forEach(function (el) {
-      el.classList.toggle('aktif', el.getAttribute('data-tab') === nama);
+      var ini = el.getAttribute('data-tab') === nama;
+      el.classList.toggle('aktif', ini);
+      if (ini && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'center' }); // menu HP bisa digeser
     });
     document.querySelectorAll('.admin-tab-konten').forEach(function (el) {
       el.classList.toggle('aktif', el.id === 'admin-tab-' + nama);
     });
+    window.scrollTo(0, 0);
     muatDataTab(nama);
   }
 
@@ -258,7 +290,8 @@
   function muatDataTab(nama) {
     if (!sesiAdmin) return;
     muatDaftarKaryawanUntukFilter(); // isi pilihan Divisi di semua tab (sekali per sesi)
-    if (nama === 'pengajuan') muatAntreanPengajuan();
+    if (nama === 'beranda') muatBeranda();
+    else if (nama === 'pengajuan') muatAntreanPengajuan();
     else if (nama === 'rekap') muatRekapGaji();
     else if (nama === 'kuota') muatKuotaCuti();
     else if (nama === 'akun') muatDaftarAkun();
@@ -270,6 +303,102 @@
     pindahTab(btn.getAttribute('data-tab'));
   });
 
+  // ============ TAB: HARI INI + PAPAN BULAN ============
+  // Dirangkai dari endpoint 'riwayat' per karyawan, jadi backend tidak berubah.
+
+  var bulanPapan = null; // Date tanggal 1 bulan yang ditampilkan di papan
+  var nomorBeranda = 0;  // respons lama diabaikan kalau bulan keburu diganti
+
+  function riwayatSemua(bulan) {
+    return muatDaftarKaryawanUntukFilter().then(function () {
+      return Promise.all(daftarKaryawanAktif.map(function (k) {
+        return apiGet({ action: 'riwayat', id_karyawan: k.id_karyawan, bulan: bulan }).then(function (data) {
+          if (!data.ok) throw new Error(data.error);
+          var perTanggal = {};
+          data.records.forEach(function (r) {
+            var hari = perTanggal[r.tanggal] || (perTanggal[r.tanggal] = {});
+            hari[r.tipe_absen] = r.waktu;
+            if (r.status_lokasi === 'DILUAR_RADIUS') hari.luar = true;
+          });
+          return { nama: k.nama, hari: perTanggal };
+        });
+      }));
+    });
+  }
+
+  function muatBeranda() {
+    if (!bolehAkses('izin_lihat_rekap_gaji')) return;
+    var kini = new Date();
+    if (!bulanPapan) bulanPapan = new Date(kini.getFullYear(), kini.getMonth(), 1);
+    var bulanIni = isoTanggal(kini).substring(0, 7);
+    var bulan = isoTanggal(bulanPapan).substring(0, 7);
+    var nomor = ++nomorBeranda;
+    $('admin-beranda-tanggal').textContent = NAMA_HARI[kini.getDay()] + ', ' + kini.getDate() + ' ' + NAMA_BULAN[kini.getMonth()] + ' ' + kini.getFullYear();
+    $('admin-papan-bulan').textContent = NAMA_BULAN[bulanPapan.getMonth()] + ' ' + bulanPapan.getFullYear();
+    $('admin-beranda-pesan').textContent = '';
+    if (!$('admin-hari-ini').children.length) $('admin-hari-ini').innerHTML = '<p class="sub">Memuat absensi...</p>';
+
+    var untukHariIni = riwayatSemua(bulanIni);
+    Promise.all([untukHariIni, bulan === bulanIni ? untukHariIni : riwayatSemua(bulan)])
+      .then(function (hasil) {
+        if (nomor !== nomorBeranda) return;
+        gambarHariIni(hasil[0], isoTanggal(kini));
+        gambarPapan(hasil[1], bulan, isoTanggal(kini));
+      })
+      .catch(function () {
+        if (nomor !== nomorBeranda) return;
+        if (!$('admin-hari-ini').querySelector('.orang')) $('admin-hari-ini').innerHTML = '';
+        $('admin-beranda-pesan').textContent = pesanKoneksi();
+      });
+  }
+
+  function gambarHariIni(orang, tanggal) {
+    $('admin-hari-ini').innerHTML = orang.map(function (o) {
+      var h = o.hari[tanggal] || {};
+      var izin = ['CUTI', 'SAKIT', 'IZIN'].filter(function (t) { return h[t]; })[0];
+      var kelas = izin ? 'libur' : h.PULANG ? 'pulang' : h.MASUK ? 'bekerja' : 'belum';
+      var teks = izin ? LABEL_IZIN_TAMPIL[izin] + ', sudah disetujui'
+        : { pulang: 'Sudah pulang', bekerja: 'Sedang bekerja', belum: 'Belum absen' }[kelas];
+      function jam(label, w) { return '<span>' + label + '<b' + (w ? ' class="ada"' : '') + '>' + (w ? jamTampil(w) : 'Belum') + '</b></span>'; }
+      return '<article class="orang ' + kelas + '"><h3>' + escapeHtml(o.nama) + '</h3><p class="orang-keadaan">' + teks + '</p>' +
+        (izin ? '' : '<div class="orang-jam">' + jam('Masuk', h.MASUK) + jam('Pulang', h.PULANG) + '</div>') +
+        (h.luar ? '<p class="orang-luar">Absen dari luar lokasi carwash</p>' : '') + '</article>';
+    }).join('') || '<p class="sub">Belum ada karyawan aktif di Sheet.</p>';
+  }
+
+  function gambarPapan(orang, bulan, tanggalIni) {
+    var awal = dariISO(bulan + '-01');
+    var jumlah = new Date(awal.getFullYear(), awal.getMonth() + 1, 0).getDate();
+    var kepala = '<tr><td style="background:none"></td>';
+    for (var t = 1; t <= jumlah; t++) {
+      var iso = bulan + '-' + dua(t);
+      kepala += '<th scope="col" class="' + (dariISO(iso).getDay() === 0 ? 'minggu ' : '') + (iso === tanggalIni ? 'kini' : '') + '">' + t + '</th>';
+    }
+    var baris = orang.map(function (o) {
+      var isi = '<tr><th scope="row">' + escapeHtml(o.nama) + '</th>';
+      for (var t = 1; t <= jumlah; t++) {
+        var tgl = bulan + '-' + dua(t);
+        var h = o.hari[tgl];
+        if (!h) { isi += '<td></td>'; continue; }
+        var izin = ['CUTI', 'SAKIT', 'IZIN'].filter(function (x) { return h[x]; })[0];
+        var kelas = izin ? 'k-' + izin.toLowerCase() : h.PULANG ? 'k-lengkap' : 'k-masuk';
+        var ket = izin ? LABEL_IZIN_TAMPIL[izin]
+          : (h.MASUK ? 'Masuk ' + jamTampil(h.MASUK) : '') + (h.PULANG ? ', pulang ' + jamTampil(h.PULANG) : ', belum absen pulang') + (h.luar ? ', di luar lokasi' : '');
+        ket = tglTampil(tgl) + ': ' + ket;
+        isi += '<td class="' + kelas + (h.luar ? ' k-luar' : '') + '" title="' + escapeHtml(ket) + '" aria-label="' + escapeHtml(ket) + '">' + (izin ? izin.charAt(0) : '') + '</td>';
+      }
+      return isi + '</tr>';
+    }).join('');
+    $('admin-papan').innerHTML = '<thead>' + kepala + '</tr></thead><tbody>' + baris + '</tbody>';
+  }
+
+  function geserPapan(n) {
+    bulanPapan = new Date(bulanPapan.getFullYear(), bulanPapan.getMonth() + n, 1);
+    muatBeranda();
+  }
+  $('admin-papan-prev').addEventListener('click', function () { geserPapan(-1); });
+  $('admin-papan-next').addEventListener('click', function () { geserPapan(1); });
+
   // ============ TAB: PENGAJUAN CUTI/IZIN ============
 
   function muatAntreanPengajuan() {
@@ -280,47 +409,44 @@
         dataPengajuan = data.antrean;
         bisaPutuskanPengajuan = !!data.bisa_putuskan;
         gambarAntreanPengajuan();
-      });
+      })
+      .catch(function () { if (tabAktifSekarang === 'pengajuan') kabari(pesanKoneksi(), true); });
   }
 
   function gambarAntreanPengajuan() {
-    var tbody = $('admin-pengajuan-tbody');
-    tbody.innerHTML = '';
+    var wadah = $('admin-daftar-pengajuan');
+    wadah.innerHTML = '';
+    $('admin-jumlah-pengajuan').textContent = dataPengajuan.length;
+    $('admin-jumlah-pengajuan').classList.toggle('tersembunyi', dataPengajuan.length === 0);
     var tampil = dataPengajuan.filter(function (p) { return cocokDivisi('admin-filter-divisi-pengajuan', p.divisi); });
     var kosong = $('admin-pengajuan-kosong');
     kosong.textContent = dataPengajuan.length > 0 && tampil.length === 0
       ? 'Tidak ada pengajuan untuk divisi ini.'
-      : 'Tidak ada pengajuan yang menunggu.';
+      : 'Semua beres. Tidak ada pengajuan yang menunggu.';
     kosong.classList.toggle('tersembunyi', tampil.length > 0);
     $('admin-pengajuan-readonly-note').classList.toggle('tersembunyi', bisaPutuskanPengajuan);
 
     tampil.forEach(function (p) {
       var rentang = p.tanggal_mulai === p.tanggal_selesai
-        ? p.tanggal_mulai
-        : p.tanggal_mulai + ' s/d ' + p.tanggal_selesai;
-      var lampiran = p.lampiran_url
-        ? '<a href="' + escapeHtml(p.lampiran_url) + '" target="_blank" rel="noopener">Lihat</a>'
-        : '—';
-      var sisaKuota = p.tipe_izin === 'CUTI' && typeof p.sisa_kuota_cuti === 'number'
-        ? p.sisa_kuota_cuti + ' hari'
-        : '—';
-      var aksi = bisaPutuskanPengajuan
-        ? '<button class="admin-btn-kecil admin-btn-setujui" data-id="' + escapeHtml(p.id_pengajuan) + '">Setujui</button> ' +
-          '<button class="admin-btn-kecil admin-btn-tolak" data-id="' + escapeHtml(p.id_pengajuan) + '">Tolak</button>'
-        : '<span class="admin-teks-redup-kecil">Lihat saja</span>';
-      var tr = document.createElement('tr');
-      tr.innerHTML =
-        '<td data-label="Nama">' + escapeHtml(p.nama) + '</td>' +
-        '<td data-label="Divisi">' + tampilDivisi(p.divisi) + '</td>' +
-        '<td data-label="Jenis">' + escapeHtml(LABEL_IZIN_TAMPIL[p.tipe_izin] || p.tipe_izin) + '</td>' +
-        '<td data-label="Tanggal">' + escapeHtml(rentang) + '</td>' +
-        '<td data-label="Hari">' + p.jumlah_hari + '</td>' +
-        '<td data-label="Sisa Kuota Cuti">' + sisaKuota + '</td>' +
-        '<td class="admin-td-alasan" data-label="Alasan">' + escapeHtml(p.alasan) + '</td>' +
-        '<td data-label="Lampiran">' + lampiran + '</td>' +
-        '<td data-label="Diajukan">' + escapeHtml(p.diajukan_pada) + '</td>' +
-        '<td>' + aksi + '</td>';
-      tbody.appendChild(tr);
+        ? tglTampil(p.tanggal_mulai)
+        : tglTampil(p.tanggal_mulai).replace(' ' + p.tanggal_selesai.slice(0, 4), '') + ' sampai ' + tglTampil(p.tanggal_selesai);
+      var info = '<span>Diajukan ' + escapeHtml(tglTampil(String(p.diajukan_pada).substring(0, 10))) + '</span>';
+      if (p.tipe_izin === 'CUTI' && typeof p.sisa_kuota_cuti === 'number') info += '<span class="ajuan-kuota">Sisa jatah cuti ' + p.sisa_kuota_cuti + ' hari</span>';
+      if (p.lampiran_url) info += '<a href="' + escapeHtml(p.lampiran_url) + '" target="_blank" rel="noopener">Lihat foto</a>';
+      var id = escapeHtml(p.id_pengajuan);
+      var kartu = document.createElement('article');
+      kartu.className = 'kartu-ajuan';
+      kartu.innerHTML =
+        '<div class="ajuan-atas"><div><h3>' + escapeHtml(p.nama) + '</h3><small class="khusus-divisi">' + tampilDivisi(p.divisi) + '</small></div>' +
+        '<span class="jenis jenis-' + escapeHtml(p.tipe_izin.toLowerCase()) + '">' + escapeHtml(LABEL_IZIN_TAMPIL[p.tipe_izin] || p.tipe_izin) + '</span></div>' +
+        '<div><p class="ajuan-tanggal">' + escapeHtml(rentang) + ' (' + p.jumlah_hari + ' hari)</p>' +
+        '<p class="ajuan-alasan">' + escapeHtml(p.alasan) + '</p></div>' +
+        '<div class="ajuan-info">' + info + '</div>' +
+        (bisaPutuskanPengajuan
+          ? '<div class="ajuan-aksi"><button class="tbl tbl-tolak admin-btn-tolak" data-id="' + id + '">Tolak</button>' +
+            '<button class="tbl tbl-utama admin-btn-setujui" data-id="' + id + '">Setujui</button></div>'
+          : '');
+      wadah.appendChild(kartu);
     });
   }
 
@@ -328,13 +454,15 @@
 
   // TANPA prompt catatan (Fase 3, 2026-08-07) — klik Setujui/Tolak langsung
   // eksekusi, tidak ada dialog isi catatan lagi.
-  $('admin-pengajuan-tbody').addEventListener('click', function (e) {
+  $('admin-daftar-pengajuan').addEventListener('click', function (e) {
     var btnSetuju = e.target.closest('.admin-btn-setujui');
     var btnTolak = e.target.closest('.admin-btn-tolak');
     var btn = btnSetuju || btnTolak;
     if (!btn) return;
     var keputusan = btnSetuju ? 'DISETUJUI' : 'DITOLAK';
-    btn.disabled = true;
+    var tombolKartu = btn.parentNode.querySelectorAll('button');
+    function kunci(ya) { tombolKartu.forEach(function (b) { b.disabled = ya; }); }
+    kunci(true);
     apiPost({
       action: 'putuskanPengajuan',
       actor_id_admin: sesiAdmin.id_admin,
@@ -342,15 +470,17 @@
       keputusan: keputusan
     }).then(function (data) {
       if (!data.ok) {
-        alert(data.error || 'Gagal menyimpan keputusan.');
-        btn.disabled = false;
+        kabari(data.error || 'Gagal menyimpan keputusan.', true);
+        kunci(false);
         return;
       }
       if (data.tanggal_dilewati && data.tanggal_dilewati.length > 0) {
-        alert('Disetujui, tapi beberapa tanggal dilewati karena sudah ada catatan lain:\n' + data.tanggal_dilewati.join('\n'));
+        kabari('Disetujui, tapi tanggal ini dilewati karena sudah ada catatan lain:\n' + data.tanggal_dilewati.join('\n'));
+      } else {
+        kabari(btnSetuju ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.');
       }
       muatAntreanPengajuan();
-    });
+    }).catch(function () { kunci(false); kabari(pesanKoneksi(), true); });
   });
 
   // ============ TAB: REKAP ============
@@ -363,19 +493,21 @@
   $('admin-rekap-bulan').value = bulanIniISO();
 
   var rekapDataTerakhir = [];
+  var nomorRekap = 0;
 
   // Daftar karyawan aktif (cukup sekali per sesi) dipakai untuk dua hal: pilihan
   // Divisi di semua tab, dan dropdown Karyawan di tab Rekap.
   function muatDaftarKaryawanUntukFilter() {
-    if (daftarKaryawanAktif.length > 0 || sedangMuatDaftarKaryawan) return;
-    sedangMuatDaftarKaryawan = true;
-    apiGet({ action: 'getKaryawan' }).then(function (data) {
-      sedangMuatDaftarKaryawan = false;
-      if (!data.ok) return;
-      daftarKaryawanAktif = data.karyawan;
-      isiPilihanDivisi();
-      isiPilihanKaryawanRekap();
-    }).catch(function () { sedangMuatDaftarKaryawan = false; });
+    if (!janjiKaryawan) {
+      janjiKaryawan = apiGet({ action: 'getKaryawan' }).then(function (data) {
+        if (!data.ok) throw new Error(data.error);
+        daftarKaryawanAktif = data.karyawan;
+        isiPilihanDivisi();
+        isiPilihanKaryawanRekap();
+      });
+      janjiKaryawan.catch(function () { janjiKaryawan = null; });
+    }
+    return janjiKaryawan;
   }
 
   // ---- Filter divisi (dipakai bersama 3 tab) ----
@@ -404,6 +536,8 @@
 
   function isiPilihanDivisi() {
     var divisi = daftarNamaDivisi();
+    // Tanpa divisi di Sheet, kolom & filter divisi tidak perlu tampil sama sekali.
+    document.body.classList.toggle('tanpa-divisi', divisi.length === 0);
     SELECT_DIVISI_IDS.forEach(function (id) {
       var select = $(id);
       var nilaiLama = select.value;
@@ -466,34 +600,49 @@
     var divisi = $('admin-rekap-divisi').value;
     if (divisi) params.divisi = divisi;
 
+    var nomor = ++nomorRekap; // hasil lama diabaikan kalau filter keburu diganti
+    $('admin-rekap-pesan').textContent = '';
     apiGet(Object.assign({ action: 'getRekapGaji' }, params))
       .then(function (data) {
+        if (nomor !== nomorRekap) return;
         var tbody = $('admin-rekap-tbody');
         tbody.innerHTML = '';
         if (!data.ok) {
-          $('admin-rekap-catatan').textContent = data.error || 'Gagal memuat rekap.';
+          rekapDataTerakhir = [];
+          $('admin-rekap-pesan').textContent = data.error || 'Gagal memuat rekap.';
           return;
         }
         rekapDataTerakhir = data.rekap;
+        $('admin-rekap-periode').textContent = params.bulan
+          ? NAMA_BULAN[params.bulan.split('-')[1] - 1] + ' ' + params.bulan.split('-')[0]
+          : tglTampil(dari) + ' sampai ' + tglTampil(sampai);
         data.rekap.forEach(function (r) {
           var tr = document.createElement('tr');
           tr.innerHTML =
             '<td data-label="Nama">' + escapeHtml(r.nama) + '</td>' +
-            '<td data-label="Divisi">' + tampilDivisi(r.divisi) + '</td>' +
+            '<td class="khusus-divisi" data-label="Divisi">' + tampilDivisi(r.divisi) + '</td>' +
             '<td data-label="Hari Kerja">' + r.hari_kerja + '</td>' +
-            '<td data-label="Terlambat">' + (r.terlambat || 0) + '</td>' +
+            '<td data-label="Terlambat"' + (r.terlambat ? ' class="terlambat"' : '') + '>' + (r.terlambat || 0) + '</td>' +
             '<td data-label="Izin">' + r.hari_izin + '</td>' +
             '<td data-label="Cuti">' + r.hari_cuti + '</td>';
           tbody.appendChild(tr);
         });
-      });
+      })
+      .catch(function () { if (nomor === nomorRekap) $('admin-rekap-pesan').textContent = pesanKoneksi(); });
   }
 
   $('admin-btn-muat-rekap').addEventListener('click', muatRekapGaji);
+  // Ganti bulan = pakai bulan itu, rentang tanggal dikosongkan.
+  $('admin-rekap-bulan').addEventListener('change', function () {
+    $('admin-rekap-dari').value = '';
+    $('admin-rekap-sampai').value = '';
+    muatRekapGaji();
+  });
+  $('admin-rekap-karyawan').addEventListener('change', muatRekapGaji);
 
   // Export CSV — native (tanpa library), cukup buat kebutuhan sederhana ini.
   $('admin-btn-export-csv').addEventListener('click', function () {
-    if (rekapDataTerakhir.length === 0) { alert('Tidak ada data rekap untuk diunduh. Klik Tampilkan dulu.'); return; }
+    if (rekapDataTerakhir.length === 0) { kabari('Belum ada data rekap untuk diunduh.', true); return; }
     var header = ['Nama', 'Divisi', 'Hari Kerja', 'Terlambat', 'Izin', 'Cuti'];
     var baris = rekapDataTerakhir.map(function (r) {
       return [r.nama, r.divisi || '', r.hari_kerja, r.terlambat || 0, r.hari_izin, r.hari_cuti]
@@ -505,33 +654,20 @@
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = 'rekap-mbaki-' + ($('admin-rekap-bulan').value || 'custom') + '.csv';
+    a.download = 'rekap-mbaki-' + ($('admin-rekap-periode').textContent || 'rekap').toLowerCase().replace(/\s+/g, '-') + '.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   });
 
-  // Export PDF — pakai dialog cetak browser (window.print), tanpa library
-  // eksternal. Style @media print di admin.css menyembunyikan bagian selain
-  // tabel rekap supaya hasil cetak/simpan-PDF cuma berisi tabelnya.
-  //
-  // PENTING: window.print() WAJIB dipanggil SINKRON di dalam handler klik ini
-  // (bukan di dalam setTimeout/promise/dsb) — Safari/iOS mensyaratkan "user
-  // activation" utk API semacam ini (sama spt aturan popup blocker), kalau
-  // dipanggil async dari setTimeout, iOS DIAM-DIAM menolak munculkan dialog
-  // print sama sekali (percobaan sebelumnya kena bug ini). Yang boleh ditunda
-  // cuma pembersihan class 'admin-mode-cetak' sesudahnya, krn window.print()
-  // BLOCKING di desktop tapi TIDAK blocking di mobile (print/share sheet
-  // muncul async) — kalau class langsung dihapus tanpa jeda, di mobile
-  // tampilan cetak keburu balik ke dashboard biasa sebelum sempat ke-capture.
+  // Cetak / simpan PDF lewat dialog browser; bagian yang ikut tercetak diatur
+  // @media print di admin.css. window.print() WAJIB dipanggil langsung di dalam
+  // handler klik (bukan di setTimeout/promise): Safari iOS diam-diam
+  // menolaknya kalau tidak.
   $('admin-btn-export-pdf').addEventListener('click', function () {
-    if (rekapDataTerakhir.length === 0) { alert('Tidak ada data rekap untuk dicetak. Klik Tampilkan dulu.'); return; }
-    document.body.classList.add('admin-mode-cetak');
+    if (rekapDataTerakhir.length === 0) { kabari('Belum ada data rekap untuk dicetak.', true); return; }
     window.print();
-    setTimeout(function () {
-      document.body.classList.remove('admin-mode-cetak');
-    }, 500);
   });
 
   // ============ TAB: KUOTA CUTI KARYAWAN (khusus Owner) ============
@@ -542,7 +678,8 @@
       .then(function (data) {
         dataKuota = data.ok ? data.kuota : [];
         gambarKuotaCuti();
-      });
+      })
+      .catch(function () { kabari(pesanKoneksi(), true); });
   }
 
   function gambarKuotaCuti() {
@@ -554,13 +691,13 @@
         var tr = document.createElement('tr');
         tr.innerHTML =
           '<td data-label="Nama">' + escapeHtml(k.nama) + '</td>' +
-          '<td data-label="Divisi">' + tampilDivisi(k.divisi) + '</td>' +
-          '<td data-label="Tanggal Daftar">' + escapeHtml(k.tanggal_daftar) + '</td>' +
-          '<td data-label="Kuota Otomatis">' + k.kuota_otomatis + ' hari</td>' +
-          '<td data-label="Override"><input type="number" min="0" class="admin-input-kuota" data-id="' + escapeHtml(k.id_karyawan) + '" value="' + escapeHtml(k.override) + '" placeholder="otomatis" /></td>' +
-          '<td data-label="Terpakai Thn Ini">' + k.terpakai + ' hari</td>' +
-          '<td data-label="Sisa">' + k.sisa + ' hari</td>' +
-          '<td><button class="admin-btn-kecil admin-btn-simpan-kuota" data-id="' + escapeHtml(k.id_karyawan) + '">Simpan</button></td>';
+          '<td class="khusus-divisi" data-label="Divisi">' + tampilDivisi(k.divisi) + '</td>' +
+          '<td data-label="Mulai kerja">' + escapeHtml(tglTampil(k.tanggal_daftar)) + '</td>' +
+          '<td data-label="Otomatis">' + k.kuota_otomatis + ' hari</td>' +
+          '<td data-label="Terpakai">' + k.terpakai + ' hari</td>' +
+          '<td data-label="Sisa"><strong>' + k.sisa + ' hari</strong></td>' +
+          '<td data-label="Atur sendiri"><div class="atur-kuota"><input type="number" min="0" class="input admin-input-kuota" aria-label="Jatah cuti ' + escapeHtml(k.nama) + '" data-id="' + escapeHtml(k.id_karyawan) + '" value="' + escapeHtml(k.override) + '" placeholder="otomatis" />' +
+          '<button class="tbl admin-btn-simpan-kuota" data-id="' + escapeHtml(k.id_karyawan) + '">Simpan</button></div></td>';
         tbody.appendChild(tr);
       });
   }
@@ -576,9 +713,11 @@
     apiPost({ action: 'setKuotaCutiOverride', actor_id_admin: sesiAdmin.id_admin, id_karyawan: id, override: input.value })
       .then(function (data) {
         btn.disabled = false;
-        if (!data.ok) { alert(data.error || 'Gagal menyimpan.'); return; }
+        if (!data.ok) { kabari(data.error || 'Gagal menyimpan.', true); return; }
+        kabari('Jatah cuti disimpan.');
         muatKuotaCuti();
-      });
+      })
+      .catch(function () { btn.disabled = false; kabari(pesanKoneksi(), true); });
   });
 
   // ============ TAB: KELOLA AKUN ADMIN (khusus Owner) ============
@@ -594,15 +733,15 @@
         var aktif = a.status.toLowerCase() === 'aktif';
         tr.innerHTML =
           '<td data-label="Nama">' + escapeHtml(a.nama) + '</td>' +
-          '<td data-label="Role">' + escapeHtml(LABEL_ROLE[a.role] || a.role) + '</td>' +
+          '<td data-label="Peran">' + escapeHtml(LABEL_ROLE[a.role] || a.role) + '</td>' +
           '<td data-label="Status">' + (aktif ? 'Aktif' : 'Nonaktif') + '</td>' +
-          '<td data-label="Lihat Pengajuan"><input type="checkbox" class="admin-cek-izin" data-id="' + a.id_admin + '" data-izin="izin_lihat_pengajuan" ' + (a.izin_lihat_pengajuan ? 'checked' : '') + (a.role === 'OWNER' ? ' disabled' : '') + ' /></td>' +
-          '<td data-label="Approve Pengajuan"><input type="checkbox" class="admin-cek-izin" data-id="' + a.id_admin + '" data-izin="izin_approve_pengajuan" ' + (a.izin_approve_pengajuan ? 'checked' : '') + (a.role === 'OWNER' ? ' disabled' : '') + ' /></td>' +
-          '<td data-label="Lihat Rekap"><input type="checkbox" class="admin-cek-izin" data-id="' + a.id_admin + '" data-izin="izin_lihat_rekap_gaji" ' + (a.izin_lihat_rekap_gaji ? 'checked' : '') + (a.role === 'OWNER' ? ' disabled' : '') + ' /></td>' +
-          '<td>' +
-            '<button class="admin-btn-kecil admin-btn-reset-pin" data-id="' + a.id_admin + '">Reset PIN</button> ' +
-            '<button class="admin-btn-kecil ' + (aktif ? 'admin-btn-toggle-merah' : '') + ' admin-btn-toggle-aktif" data-id="' + a.id_admin + '" data-target="' + (aktif ? 'nonaktifkan' : 'aktifkan') + '"' + (a.id_admin === sesiAdmin.id_admin ? ' disabled' : '') + '>' + (aktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>' +
-          '</td>';
+          '<td data-label="Lihat pengajuan"><input type="checkbox" class="admin-cek-izin" data-id="' + a.id_admin + '" data-izin="izin_lihat_pengajuan" ' + (a.izin_lihat_pengajuan ? 'checked' : '') + (a.role === 'OWNER' ? ' disabled' : '') + ' /></td>' +
+          '<td data-label="Setujui pengajuan"><input type="checkbox" class="admin-cek-izin" data-id="' + a.id_admin + '" data-izin="izin_approve_pengajuan" ' + (a.izin_approve_pengajuan ? 'checked' : '') + (a.role === 'OWNER' ? ' disabled' : '') + ' /></td>' +
+          '<td data-label="Lihat rekap"><input type="checkbox" class="admin-cek-izin" data-id="' + a.id_admin + '" data-izin="izin_lihat_rekap_gaji" ' + (a.izin_lihat_rekap_gaji ? 'checked' : '') + (a.role === 'OWNER' ? ' disabled' : '') + ' /></td>' +
+          '<td><div class="aksi-akun">' +
+            '<button class="tbl admin-btn-reset-pin" data-id="' + a.id_admin + '">Reset PIN</button> ' +
+            '<button class="tbl ' + (aktif ? 'tbl-tolak' : '') + ' admin-btn-toggle-aktif" data-id="' + a.id_admin + '" data-target="' + (aktif ? 'nonaktifkan' : 'aktifkan') + '"' + (a.id_admin === sesiAdmin.id_admin ? ' disabled' : '') + '>' + (aktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>' +
+          '</div></td>';
         tbody.appendChild(tr);
       });
     });
@@ -615,10 +754,12 @@
     body[cek.getAttribute('data-izin')] = cek.checked;
     apiPost(body).then(function (data) {
       if (!data.ok) {
-        alert(data.error || 'Gagal menyimpan.');
+        kabari(data.error || 'Gagal menyimpan.', true);
         cek.checked = !cek.checked;
+        return;
       }
-    });
+      kabari('Izin akun disimpan.');
+    }).catch(function () { cek.checked = !cek.checked; kabari(pesanKoneksi(), true); });
   });
 
   $('admin-akun-tbody').addEventListener('click', function (e) {
@@ -627,8 +768,8 @@
       if (!confirm('Reset PIN akun ini? Admin itu akan diminta buat PIN baru saat login berikutnya.')) return;
       apiPost({ action: 'adminSimpanAkun', actor_id_admin: sesiAdmin.id_admin, mode: 'reset_pin', target_id_admin: resetBtn.getAttribute('data-id') })
         .then(function (data) {
-          if (!data.ok) { alert(data.error || 'Gagal reset PIN.'); return; }
-          alert('PIN berhasil direset.');
+          if (!data.ok) { kabari(data.error || 'Gagal reset PIN.', true); return; }
+          kabari('PIN direset.');
         });
       return;
     }
@@ -637,9 +778,10 @@
       var mode = toggleBtn.getAttribute('data-target');
       apiPost({ action: 'adminSimpanAkun', actor_id_admin: sesiAdmin.id_admin, mode: mode, target_id_admin: toggleBtn.getAttribute('data-id') })
         .then(function (data) {
-          if (!data.ok) { alert(data.error || 'Gagal.'); return; }
+          if (!data.ok) { kabari(data.error || 'Gagal.', true); return; }
           muatDaftarAkun();
-        });
+        })
+        .catch(function () { kabari(pesanKoneksi(), true); });
     }
   });
 
@@ -652,7 +794,7 @@
       return;
     }
     if (!role) {
-      $('admin-akun-pesan').textContent = 'Role wajib diisi.';
+      $('admin-akun-pesan').textContent = 'Peran wajib diisi.';
       return;
     }
     apiPost({ action: 'adminSimpanAkun', actor_id_admin: sesiAdmin.id_admin, mode: 'tambah', nama: nama, role: role })
@@ -686,7 +828,7 @@
         $('admin-pin-lama').value = '';
         $('admin-pin-baru').value = '';
         $('admin-ganti-pin-pesan').textContent = '';
-        alert('PIN berhasil diganti.');
+        kabari('PIN berhasil diganti.');
       });
   });
 
