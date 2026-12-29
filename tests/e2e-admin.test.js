@@ -496,6 +496,26 @@ async function test_run(nama, fn) {
     assert.strictEqual(tk.cells[1].textContent, '—');
   });
 
+  await test_run('Kelola Akun: sakelar akun aktif on/off tersimpan, akun sendiri terkunci, gagal → kembali', async function () {
+    var win = buatDevice();
+    await loginAdmin(win, 'ADM001', '1111');
+    pindahTabUji(win, 'akun');
+    await tick(8);
+    function saklar(id) { return win.document.querySelector('.admin-cek-aktif[data-id="' + id + '"]'); }
+    function status(id) { return backend.doGet({ action: 'getDaftarAdmin' }).admin.filter(function (a) { return a.id_admin === id; })[0].status; }
+    assert.strictEqual(saklar('ADM001').disabled, true);
+    var s = saklar('ADM002');
+    assert.strictEqual(s.checked, true);
+    s.click(); await tick(8);
+    assert.strictEqual(status('ADM002'), 'Nonaktif');
+    s.click(); await tick(8);
+    assert.strictEqual(status('ADM002'), 'Aktif');
+    win.fetch = function () { return Promise.reject(new Error('offline')); };
+    s.click(); await tick(8);
+    assert.strictEqual(s.checked, true);
+    assert.strictEqual(s.disabled, false);
+  });
+
   await test_run('Hari ini: keadaan tiap karyawan, tanda luar lokasi, dan papan bulan', async function () {
     backend.doPost({ action: 'absen', id_karyawan: 'MBK001', tipe_absen: 'MASUK', lat: -7.7, lng: 110.8 }); // jauh dari lokasi
     var buat = backend.doPost({ action: 'ajukanIzin', id_karyawan: 'MBK002', tipe_izin: 'SAKIT', tanggal_mulai: '2026-07-30', tanggal_selesai: '2026-07-30', alasan: 'Demam' });

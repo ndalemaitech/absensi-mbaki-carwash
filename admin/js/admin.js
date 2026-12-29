@@ -722,6 +722,13 @@
 
   // ============ TAB: KELOLA AKUN ADMIN (khusus Owner) ============
 
+  // Sakelar on/off (checkbox yang digambar sebagai sakelar di admin.css)
+  function sakelar(kelas, idAdmin, izin, nyala, terkunci, label) {
+    return '<label class="sakelar"><input type="checkbox" role="switch" class="' + kelas + '" data-id="' + escapeHtml(idAdmin) + '"' +
+      (izin ? ' data-izin="' + izin + '"' : '') + ' aria-label="' + escapeHtml(label) + '"' +
+      (nyala ? ' checked' : '') + (terkunci ? ' disabled' : '') + ' /><span aria-hidden="true"></span></label>';
+  }
+
   function muatDaftarAkun() {
     apiGet({ action: 'getDaftarAdmin' }).then(function (data) {
       if (!data.ok) return;
@@ -734,32 +741,34 @@
         tr.innerHTML =
           '<td data-label="Nama">' + escapeHtml(a.nama) + '</td>' +
           '<td data-label="Peran">' + escapeHtml(LABEL_ROLE[a.role] || a.role) + '</td>' +
-          '<td data-label="Status">' + (aktif ? 'Aktif' : 'Nonaktif') + '</td>' +
-          '<td data-label="Lihat pengajuan"><input type="checkbox" class="admin-cek-izin" data-id="' + a.id_admin + '" data-izin="izin_lihat_pengajuan" ' + (a.izin_lihat_pengajuan ? 'checked' : '') + (a.role === 'OWNER' ? ' disabled' : '') + ' /></td>' +
-          '<td data-label="Setujui pengajuan"><input type="checkbox" class="admin-cek-izin" data-id="' + a.id_admin + '" data-izin="izin_approve_pengajuan" ' + (a.izin_approve_pengajuan ? 'checked' : '') + (a.role === 'OWNER' ? ' disabled' : '') + ' /></td>' +
-          '<td data-label="Lihat rekap"><input type="checkbox" class="admin-cek-izin" data-id="' + a.id_admin + '" data-izin="izin_lihat_rekap_gaji" ' + (a.izin_lihat_rekap_gaji ? 'checked' : '') + (a.role === 'OWNER' ? ' disabled' : '') + ' /></td>' +
-          '<td><div class="aksi-akun">' +
-            '<button class="tbl admin-btn-reset-pin" data-id="' + a.id_admin + '">Reset PIN</button> ' +
-            '<button class="tbl ' + (aktif ? 'tbl-tolak' : '') + ' admin-btn-toggle-aktif" data-id="' + a.id_admin + '" data-target="' + (aktif ? 'nonaktifkan' : 'aktifkan') + '"' + (a.id_admin === sesiAdmin.id_admin ? ' disabled' : '') + '>' + (aktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>' +
-          '</div></td>';
+          '<td data-label="Akun aktif">' + sakelar('admin-cek-aktif', a.id_admin, '', aktif, a.id_admin === sesiAdmin.id_admin, 'Akun aktif: ' + a.nama) + '</td>' +
+          [['izin_lihat_pengajuan', 'Lihat pengajuan'], ['izin_approve_pengajuan', 'Setujui pengajuan'], ['izin_lihat_rekap_gaji', 'Lihat rekap']].map(function (z) {
+            return '<td data-label="' + z[1] + '">' + sakelar('admin-cek-izin', a.id_admin, z[0], a[z[0]], a.role === 'OWNER', z[1] + ': ' + a.nama) + '</td>';
+          }).join('') +
+          '<td><div class="aksi-akun"><button class="tbl admin-btn-reset-pin" data-id="' + escapeHtml(a.id_admin) + '">Reset PIN</button></div></td>';
         tbody.appendChild(tr);
       });
     });
   }
 
   $('admin-akun-tbody').addEventListener('change', function (e) {
-    var cek = e.target.closest('.admin-cek-izin');
+    var cek = e.target.closest('.admin-cek-izin, .admin-cek-aktif');
     if (!cek) return;
-    var body = { action: 'adminSimpanAkun', actor_id_admin: sesiAdmin.id_admin, mode: 'edit_izin', target_id_admin: cek.getAttribute('data-id') };
-    body[cek.getAttribute('data-izin')] = cek.checked;
+    var izin = cek.getAttribute('data-izin');
+    var body = { action: 'adminSimpanAkun', actor_id_admin: sesiAdmin.id_admin, target_id_admin: cek.getAttribute('data-id') };
+    if (izin) {
+      body.mode = 'edit_izin';
+      body[izin] = cek.checked;
+    } else {
+      body.mode = cek.checked ? 'aktifkan' : 'nonaktifkan';
+    }
+    function batal(pesan) { cek.disabled = false; cek.checked = !cek.checked; kabari(pesan, true); }
+    cek.disabled = true; // cegah ditekan dua kali selama menyimpan
     apiPost(body).then(function (data) {
-      if (!data.ok) {
-        kabari(data.error || 'Gagal menyimpan.', true);
-        cek.checked = !cek.checked;
-        return;
-      }
-      kabari('Izin akun disimpan.');
-    }).catch(function () { cek.checked = !cek.checked; kabari(pesanKoneksi(), true); });
+      if (!data.ok) { batal(data.error || 'Gagal menyimpan.'); return; }
+      cek.disabled = false;
+      kabari(izin ? 'Akses akun disimpan.' : cek.checked ? 'Akun diaktifkan.' : 'Akun dinonaktifkan.');
+    }).catch(function () { batal(pesanKoneksi()); });
   });
 
   $('admin-akun-tbody').addEventListener('click', function (e) {
@@ -772,16 +781,6 @@
           kabari('PIN direset.');
         });
       return;
-    }
-    var toggleBtn = e.target.closest('.admin-btn-toggle-aktif');
-    if (toggleBtn) {
-      var mode = toggleBtn.getAttribute('data-target');
-      apiPost({ action: 'adminSimpanAkun', actor_id_admin: sesiAdmin.id_admin, mode: mode, target_id_admin: toggleBtn.getAttribute('data-id') })
-        .then(function (data) {
-          if (!data.ok) { kabari(data.error || 'Gagal.', true); return; }
-          muatDaftarAkun();
-        })
-        .catch(function () { kabari(pesanKoneksi(), true); });
     }
   });
 

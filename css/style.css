@@ -8,7 +8,7 @@ body { overscroll-behavior: none; position: relative; z-index: 0; }
 .layar-bernav.aktif { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 
 .isi { padding: 22px 18px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
-.judul { font: italic 700 33px/1.12 var(--judul); color: var(--putih); }
+.judul { font: 700 33px/1.12 var(--judul); color: var(--putih); }
 .sub { color: var(--terang); }
 
 /* ---- Tombol ---- */
@@ -44,7 +44,7 @@ body { overscroll-behavior: none; position: relative; z-index: 0; }
 .kartu-nama:active { background: var(--air-muda); }
 .kartu-nama span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .kartu-nama .ikon { color: var(--redup); }
-.inisial { width: 52px; height: 52px; border-radius: 50%; background: var(--air); color: var(--putih); display: grid; place-items: center; font: italic 700 28px/1 var(--judul); flex: none; }
+.inisial { width: 52px; height: 52px; border-radius: 50%; background: var(--air); color: var(--putih); display: grid; place-items: center; font: 700 28px/1 var(--judul); flex: none; }
 
 .kartu-nama:nth-child(3n+2) .inisial { background: var(--bata); }
 .kartu-nama:nth-child(3n) .inisial { background: var(--emas); color: var(--malam); }
@@ -54,7 +54,7 @@ body { overscroll-behavior: none; position: relative; z-index: 0; }
 .pin-atas .btn-bulat { background: var(--kaca); }
 .pin-isi { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 14px; padding: 6px 24px 24px; text-align: center; }
 .pin-nama { font-size: 17px; font-weight: 600; color: var(--terang); }
-.pin-instruksi { font: italic 700 32px/1.15 var(--judul); }
+.pin-instruksi { font: 700 32px/1.15 var(--judul); }
 .pin-dots { display: flex; gap: 20px; justify-content: center; margin: 20px 0 10px; }
 .dot { width: 20px; height: 20px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .6); transition: background .12s, border-color .12s; }
 .dot.terisi { background: var(--emas); border-color: var(--emas); }
@@ -69,7 +69,7 @@ body { overscroll-behavior: none; position: relative; z-index: 0; }
 /* ---- Absen ---- */
 .dinding { color: var(--putih); padding: 18px 18px 0; }
 .dinding-atas { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.sapaan { font: italic 700 31px/1.1 var(--judul); overflow-wrap: anywhere; }
+.sapaan { font: 700 31px/1.1 var(--judul); overflow-wrap: anywhere; }
 .tanggal { color: var(--terang); font-size: 15px; font-weight: 600; margin-top: 4px; }
 .dinding .btn-bulat { background: var(--kaca); }
 .ciprat { position: relative; width: min(100%, 320px); margin: 0 auto; aspect-ratio: 4 / 3; display: grid; place-items: center; }
@@ -136,7 +136,7 @@ body { overscroll-behavior: none; position: relative; z-index: 0; }
 .ciprat-sukses .ikon { position: relative; width: 92px; height: 92px; stroke-width: 3; color: var(--air); }
 .layar-sukses-pulang .ciprat-sukses .ikon { color: var(--bata); }
 @keyframes ciprat { from { transform: scale(.3); opacity: 0; } }
-.judul-sukses { font: italic 700 36px/1.12 var(--judul); }
+.judul-sukses { font: 700 36px/1.12 var(--judul); }
 .jam-sukses { font: 800 66px/1 var(--huruf); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .layar-sukses .btn { background: var(--putih); color: var(--teks); margin-top: 18px; min-height: 68px; font-size: 19px; }
 
