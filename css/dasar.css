@@ -39,6 +39,9 @@
     linear-gradient(104deg, var(--malam) 0 59.8%, var(--bata) 60%);
 }
 
+/* Halaman hanya bisa digeser, tidak bisa di-zoom (Safari iPhone mengabaikan user-scalable). */
+html { touch-action: pan-x pan-y; }
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 body { font-family: var(--huruf);
@@ -54,7 +57,7 @@ body { font-family: var(--huruf);
 body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--dinding); }
 
 button, input, select, textarea { font: inherit; color: inherit; }
-button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button { border: 0; background: none; cursor: pointer; touch-action: pan-x pan-y; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--emas); outline-offset: 2px; }
 

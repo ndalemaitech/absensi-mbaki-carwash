@@ -404,4 +404,28 @@ test('sw.js: versi baru hanya menghapus cache lama milik Mbaki, cache aplikasi l
   assert.deepStrictEqual(dihapus, ['absensi-mbaki-v0']);
 });
 
+test('sw.js: aplikasi karyawan dari cache, dashboard admin & API tetap dari jaringan', async function () {
+  var pendengar = {}, jaringan = [], B = 'https://x.test/absensi-mbaki-carwash/';
+  var cache = { match: function (q) { return Promise.resolve('cache:' + q.url); }, put: function () {} };
+  var ctx = {
+    URL: URL, Promise: Promise,
+    self: { addEventListener: function (n, f) { pendengar[n] = f; }, location: { origin: 'https://x.test', href: B + 'sw.js' } },
+    caches: { open: function () { return Promise.resolve(cache); } },
+    fetch: function (q) { jaringan.push(q.url); return Promise.resolve({ ok: true, clone: function () {} }); }
+  };
+  require('vm').runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8'), ctx);
+  function minta(url, asal) {
+    var jawab = 'lewat';
+    pendengar.fetch({ request: { url: url, method: 'GET', referrer: asal || '' }, respondWith: function (p) { jawab = p; } });
+    return jawab;
+  }
+  assert.strictEqual(await minta(B), 'cache:' + B);
+  assert.strictEqual(await minta(B + 'js/app.js', B), 'cache:' + B + 'js/app.js');
+  assert.deepStrictEqual(jaringan, []);
+  await minta(B + 'admin/');
+  await minta(B + 'css/dasar.css', B + 'admin/');
+  assert.deepStrictEqual(jaringan, [B + 'admin/', B + 'css/dasar.css']);
+  assert.strictEqual(minta('https://script.google.com/macros/s/x/exec'), 'lewat');
+});
+
 jalankan();

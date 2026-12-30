@@ -539,6 +539,25 @@ async function test_run(nama, fn) {
     assert.ok(win.document.querySelector('.orang.bekerja')); // kartu hari ini tidak ikut berubah
   });
 
+  await test_run('Hari ini tampil seketika dari kunjungan terakhir, lalu diperbarui; keluar = data terhapus', async function () {
+    var ls = makeLocalStorage();
+    var win1 = buatDevice(ls);
+    await loginAdmin(win1, 'ADM001', '1111');
+    await tick(12);
+    backend.doPost({ action: 'absen', id_karyawan: 'MBK001', tipe_absen: 'MASUK', lat: -7.6, lng: 110.8 });
+    var win = buatDevice(ls);
+    assert.ok(win.document.querySelectorAll('.orang').length > 0);
+    assert.ok(/memperbarui/.test($(win, 'admin-beranda-tanggal').textContent));
+    assert.strictEqual(win.document.querySelectorAll('.orang.bekerja').length, 0);
+    await tick(16);
+    assert.strictEqual(win.document.querySelectorAll('.orang.bekerja').length, 1);
+    assert.ok(!/memperbarui/.test($(win, 'admin-beranda-tanggal').textContent));
+    klik(win, 'admin-btn-keluar');
+    await tick(12);
+    assert.strictEqual(ls.getItem('absensi_mbaki_admin_cache_beranda'), null);
+    assert.strictEqual(win.document.querySelectorAll('.orang').length, 0);
+  });
+
   await test_run('Menu Pengajuan menampilkan jumlah yang menunggu; tanpa divisi, kolom divisi disembunyikan', async function () {
     backend.getSheetData('Karyawan')[1][6] = '';
     backend.getSheetData('Karyawan')[2][6] = '';

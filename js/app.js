@@ -22,6 +22,10 @@
   // TIPE (CUTI/SAKIT/IZIN) kalau hari ini ada izin yang disetujui.
   var statusHariIni = statusKosong();
   var statusUntuk = ''; // "id|tanggal" pemilik statusHariIni, supaya status lama tidak terbawa ke hari/orang lain
+  var nomorStatus = 0; // naik tiap ambil status & tiap absen tercatat; jawaban lama diabaikan
+  var nomorAbsen = 0; // naik tiap absen tercatat, supaya riwayat yang diambil sebelumnya tidak menimpa
+  var daftarPengajuan = null; // null = belum pernah diambil
+  var nomorPengajuan = 0;
   var tipeAbsenAktif = 'MASUK'; // tipe yang terakhir ditekan, dikunci saat konfirmasi/kirim berlangsung
 
   // ---- Peta terpusat tipe absen tap-langsung (Masuk & Pulang). Cuti/Sakit/
@@ -178,14 +182,10 @@
 
   // ============ ALUR MULAI ============
   //
-  // Phase 0 (perceived-loading, 2026-08-07): kalau ada sesi tersimpan DAN ada
-  // cache status hari ini yang masih berlaku (tanggal cache === hari ini,
-  // id_karyawan cocok), layar Absen langsung digambar dari cache TANPA layar
-  // loading — device sudah pernah buka app hari ini jadi hampir pasti masih
-  // valid. validasiSesi() tetap jalan di belakang layar utk konfirmasi ke
-  // server & koreksi diam-diam kalau ternyata beda (mis. admin baru saja
-  // reset PIN atau nonaktifkan). Kalau tidak ada cache yang cocok (device
-  // baru / lewat tengah malam), tetap tampilkan layar loading seperti biasa.
+  // Kalau ada sesi tersimpan, layar Absen digambar SEKETIKA tanpa layar
+  // loading: dari cache kalau masih hari yang sama, atau kosong ("Belum")
+  // kalau hari baru. validasiSesi() dan statusAbsen berjalan di belakang layar
+  // lalu mengoreksi; backend tetap menolak absen yang ganda / tidak sah.
 
   function mulai() {
     if (typeof API_URL === 'undefined' || API_URL.indexOf('PASTE_URL') !== -1) {
@@ -200,10 +200,8 @@
       if (cache && cache.id_karyawan === sesi.id_karyawan && cache.tanggal === tglIni) {
         statusHariIni = cache.status;
         statusUntuk = sesi.id_karyawan + '|' + tglIni;
-        gambarKepalaAbsen(sesi);
-        perbaruiTombolAbsen();
-        tampilkanLayar('layar-absen');
       }
+      gambarLayarAbsen(sesi);
       validasiSesi(sesi);
     } else {
       mulaiSetup();
@@ -216,26 +214,13 @@
   // manapun yang sedang login, tanpa perlu device itu online terus-menerus
   // atau ada mekanisme "paksa logout" terpisah.
   function validasiSesi(sesi) {
-    var sudahTampilOptimis = $('layar-absen').classList.contains('aktif');
-    if (!sudahTampilOptimis) tampilkanLayar('layar-loading');
-
-    // Mulai ambil status absen hari ini SEKARANG JUGA — paralel dengan cek
-    // sesi di bawah, bukan menunggu cek sesi selesai dulu baru mulai (dua
-    // panggilan Apps Script berurutan = dobel waktu tunggu, tiap panggilan
-    // ~1-3 detik). Kalau ternyata sesi tidak valid (di-reset admin), device
-    // dipaksa setup ulang lewat mulaiSetupDenganDaftarSiap() di bawah — hasil
-    // riwayatPromise yang lagi berjalan diabaikan begitu saja (tidak dipakai,
-    // lihat guard "sesi masih sama" di cekAbsenHariIni).
-    var riwayatPromise = cekAbsenHariIni(sesi);
+    // Status dan cek sesi diambil paralel, bukan berurutan (tiap panggilan
+    // Apps Script ~2 detik).
+    cekAbsenHariIni(sesi).then(function () { siapkanLayarLain(sesi); });
 
     apiGet({ action: 'getKaryawan' })
       .then(function (data) {
-        if (!data.ok) {
-          // gagal ambil data (bukan berarti sesi tidak valid) — tetap izinkan
-          // pakai sesi lama supaya app tetap bisa dipakai saat koneksi jelek
-          bukaLayarAbsen(sesi, riwayatPromise);
-          return;
-        }
+        if (!data.ok) return; // gagal ambil data, bukan berarti sesi tidak valid
         daftarKaryawan = data.karyawan;
         var k = daftarKaryawan.find(function (x) {
           return x.id_karyawan === sesi.id_karyawan;
@@ -246,15 +231,24 @@
           localStorage.removeItem(KUNCI_SESI);
           localStorage.removeItem(KUNCI_CACHE_STATUS);
           mulaiSetupDenganDaftarSiap();
-        } else {
-          bukaLayarAbsen(sesi, riwayatPromise);
         }
       })
       .catch(function () {
-        // offline saat buka app — tetap izinkan pakai sesi lama, jangan
-        // kunci karyawan keluar hanya karena tidak ada internet sesaat
-        if (!sudahTampilOptimis) bukaLayarAbsen(sesi, riwayatPromise);
+        // offline saat buka app: tetap pakai sesi lama
       });
+  }
+
+  // Isi Riwayat & Izin diambil lebih dulu di belakang layar, supaya langsung
+  // tampil saat menunya dibuka.
+  function siapkanLayarLain(sesi) {
+    if (!sesiMasih(sesi)) return;
+    ambilRiwayat(sesi, tanggalISO(new Date()).substring(0, 7)).catch(function () { });
+    ambilPengajuan(sesi).catch(function () { });
+  }
+
+  function sesiMasih(sesi) {
+    var kini = getSesi();
+    return !!kini && kini.id_karyawan === sesi.id_karyawan;
   }
 
   // Sama seperti mulaiSetup(), tapi tidak fetch ulang getKaryawan karena
@@ -385,7 +379,9 @@
         var sesi = { id_karyawan: data.id_karyawan, nama: data.nama };
         simpanSesi(sesi);
         riwayatCache = {}; // HP bisa saja berganti pemakai
-        bukaLayarAbsen(sesi);
+        daftarPengajuan = null;
+        gambarLayarAbsen(sesi);
+        cekAbsenHariIni(sesi).then(function () { siapkanLayarLain(sesi); });
       })
       .catch(function () {
         sembunyikanOverlay();
@@ -397,17 +393,16 @@
 
   // ============ LAYAR ABSEN ============
 
-  // riwayatPromiseSiap (opsional): kalau pemanggil sudah lebih dulu memulai
-  // cekAbsenHariIni() sendiri (lihat validasiSesi — dijalankan paralel,
-  // bukan berurutan), jangan mulai fetch riwayat KEDUA di sini. Pemanggil
-  // lain (login baru, tombol sukses absen, dsb) tetap panggil tanpa argumen
-  // ini spt biasa — fetch riwayat baru akan dimulai seperti sebelumnya.
-  function bukaLayarAbsen(sesi, riwayatPromiseSiap) {
+  function bukaLayarAbsen(sesi) {
+    gambarLayarAbsen(sesi);
+    cekAbsenHariIni(sesi);
+  }
+
+  function gambarLayarAbsen(sesi) {
     gambarKepalaAbsen(sesi);
     pastikanStatusMilik(sesi);
     perbaruiTombolAbsen();
     tampilkanLayar('layar-absen');
-    if (!riwayatPromiseSiap) cekAbsenHariIni(sesi);
   }
 
   function gambarKepalaAbsen(sesi) {
@@ -493,22 +488,17 @@
     btn.classList.toggle('selesai', selesai);
   }
 
-  // Return promise-nya (dipakai validasiSesi supaya bisa dimulai paralel
-  // dgn cek sesi — lihat komentar di sana). Pemanggil lain yang tidak butuh
-  // promise-nya (refresh, nav, dsb) tetap bisa panggil spt biasa tanpa pakai
-  // nilai baliknya.
   // Status dihitung server (action=statusAbsen) dgn aturan sesi yang sama
   // dgn handleAbsen — termasuk shift lewat tengah malam yang Masuk-nya kemarin.
   function cekAbsenHariIni(sesi) {
     var tglIni = tanggalISO(new Date());
     pastikanStatusMilik(sesi);
+    var nomor = ++nomorStatus;
     return apiGet({ action: 'statusAbsen', id_karyawan: sesi.id_karyawan })
       .then(function (data) {
-        // Sesi bisa saja sudah diganti/dihapus selagi request ini masih
-        // berjalan (mis. validasiSesi mendeteksi PIN direset admin & paksa
-        // logout) — kalau device sudah pindah sesi lain, jangan timpa apa pun.
-        var sesiSaatIni = getSesi();
-        if (!sesiSaatIni || sesiSaatIni.id_karyawan !== sesi.id_karyawan) return;
+        // Diabaikan kalau sesi sudah berganti, atau kalau absen baru saja
+        // tercatat setelah permintaan ini dikirim (jawabannya sudah basi).
+        if (nomor !== nomorStatus || !sesiMasih(sesi)) return;
         if (!data.ok) return;
         var baru = statusKosong();
         Object.keys(baru).forEach(function (k) {
@@ -573,9 +563,21 @@
       }
       $('pesan-absen').textContent = '';
       tipeAbsenAktif = tipe;
+      cariLokasi(); // dicari selagi karyawan membaca konfirmasi
       bukaKonfirmasi();
     });
   });
+
+  var MAKS_UMUR_LOKASI = 60000;
+  var lokasi = null; // { janji, mulai, gagal }
+
+  function cariLokasi() {
+    var ini = lokasi = { mulai: Date.now(), gagal: false };
+    ini.janji = new Promise(function (resolve, reject) {
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 20000, maximumAge: MAKS_UMUR_LOKASI });
+    });
+    ini.janji.catch(function () { ini.gagal = true; });
+  }
 
   $('btn-konfirmasi-batal').addEventListener('click', tutupKonfirmasi);
 
@@ -588,7 +590,9 @@
     $(ID_TOMBOL[tipe]).disabled = true; // cegah dobel-tap selama proses berjalan
 
     tampilkanOverlay('Mencari lokasi...');
-    navigator.geolocation.getCurrentPosition(
+    // Konfirmasi dibiarkan terbuka lama, atau pencarian awal gagal: cari lagi.
+    if (!lokasi || lokasi.gagal || Date.now() - lokasi.mulai > MAKS_UMUR_LOKASI) cariLokasi();
+    lokasi.janji.then(
       function (pos) {
         kirimAbsen(sesi, pos.coords.latitude, pos.coords.longitude);
       },
@@ -601,8 +605,7 @@
         } else {
           $('pesan-absen').textContent = 'Lokasi tidak ditemukan. Coba lagi di tempat terbuka.';
         }
-      },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 }
+      }
     );
   });
 
@@ -624,6 +627,8 @@
           return;
         }
 
+        nomorStatus++;
+        nomorAbsen++;
         // Masuk baru = sesi hari ini; sesi kemarin (kalau ada) tidak
         // ditampilkan lagi. data.tanggal = tanggal sesi (bisa kemarin utk
         // Pulang lewat tengah malam), cache status tetap dikunci ke hari ini.
@@ -976,6 +981,14 @@
           $('izin-error').textContent = data.error || 'Gagal mengirim. Coba lagi.';
           return;
         }
+        // Langsung tampil di daftar, tanpa menunggu data dari server.
+        nomorPengajuan++;
+        if (daftarPengajuan) {
+          daftarPengajuan = [{
+            tipe_izin: body.tipe_izin, tanggal_mulai: body.tanggal_mulai, tanggal_selesai: body.tanggal_selesai,
+            jumlah_hari: jumlahHariIzin, alasan: alasan, status: 'PENDING'
+          }].concat(daftarPengajuan);
+        }
         bukaPengajuanSaya(true);
       })
       .catch(function () {
@@ -996,27 +1009,42 @@
   function muatPengajuanSaya() {
     var sesi = getSesi();
     if (!sesi) return;
-    apiGet({ action: 'getPengajuanSaya', id_karyawan: sesi.id_karyawan })
-      .then(function (data) {
-        var wadah = $('daftar-pengajuan-saya');
-        wadah.innerHTML = '';
-        if (!data.ok) return;
-        $('pengajuan-kosong').classList.toggle('tersembunyi', data.pengajuan.length > 0);
-        data.pengajuan.forEach(function (p) {
-          var kartu = document.createElement('div');
-          kartu.className = 'kartu-pengajuan status-' + p.status.toLowerCase();
-          var rentang = rentangTampil(p.tanggal_mulai, p.tanggal_selesai);
-          kartu.innerHTML =
-            '<div class="kartu-pengajuan-atas">' +
-              '<span class="label-tipe-izin">' + escapeHtml(LABEL_IZIN_TAMPIL[p.tipe_izin] || p.tipe_izin) + '</span>' +
-              '<span class="badge badge-' + p.status.toLowerCase() + '">' + escapeHtml(LABEL_STATUS_TAMPIL[p.status] || p.status) + '</span>' +
-            '</div>' +
-            '<p class="kartu-pengajuan-tanggal">' + escapeHtml(rentang) + ' (' + p.jumlah_hari + ' hari)</p>' +
-            '<p class="kartu-pengajuan-alasan">' + escapeHtml(p.alasan) + '</p>';
-          wadah.appendChild(kartu);
-        });
-      })
-      .catch(function () { $('pengajuan-pesan').textContent = pesanKoneksi(); });
+    if (daftarPengajuan) gambarPengajuan();
+    else $('daftar-pengajuan-saya').innerHTML = '<p class="kosong-pesan">Memuat...</p>';
+    ambilPengajuan(sesi).catch(function () {
+      if (daftarPengajuan) return;
+      $('daftar-pengajuan-saya').innerHTML = '';
+      $('pengajuan-pesan').textContent = pesanKoneksi();
+    });
+  }
+
+  function ambilPengajuan(sesi) {
+    var nomor = ++nomorPengajuan;
+    return apiGet({ action: 'getPengajuanSaya', id_karyawan: sesi.id_karyawan }).then(function (data) {
+      if (!data.ok) throw new Error(data.error);
+      if (nomor !== nomorPengajuan || !sesiMasih(sesi)) return;
+      daftarPengajuan = data.pengajuan;
+      gambarPengajuan();
+    });
+  }
+
+  function gambarPengajuan() {
+    var wadah = $('daftar-pengajuan-saya');
+    wadah.innerHTML = '';
+    $('pengajuan-kosong').classList.toggle('tersembunyi', daftarPengajuan.length > 0);
+    daftarPengajuan.forEach(function (p) {
+      var kartu = document.createElement('div');
+      kartu.className = 'kartu-pengajuan status-' + p.status.toLowerCase();
+      var rentang = rentangTampil(p.tanggal_mulai, p.tanggal_selesai);
+      kartu.innerHTML =
+        '<div class="kartu-pengajuan-atas">' +
+          '<span class="label-tipe-izin">' + escapeHtml(LABEL_IZIN_TAMPIL[p.tipe_izin] || p.tipe_izin) + '</span>' +
+          '<span class="badge badge-' + p.status.toLowerCase() + '">' + escapeHtml(LABEL_STATUS_TAMPIL[p.status] || p.status) + '</span>' +
+        '</div>' +
+        '<p class="kartu-pengajuan-tanggal">' + escapeHtml(rentang) + ' (' + p.jumlah_hari + ' hari)</p>' +
+        '<p class="kartu-pengajuan-alasan">' + escapeHtml(p.alasan) + '</p>';
+      wadah.appendChild(kartu);
+    });
   }
 
   $('nav-pengajuan').addEventListener('click', function () {
@@ -1079,17 +1107,15 @@
       gambarRingkasanBulan();
     }
 
-    apiGet({ action: 'riwayat', id_karyawan: sesi.id_karyawan, bulan: bulanParam })
-      .then(function (data) {
-        if (!data.ok) throw new Error(data.error);
-        riwayatCache[bulanParam] = data.records;
+    ambilRiwayat(sesi, bulanParam)
+      .then(function () {
         // Bulan yang ditampilkan bisa saja sudah berganti selagi fetch
         // berjalan (user keburu pencet panah bulan) — jangan timpa grid
         // yang salah.
         var bulanSekarangDitampilkan =
           bulanKalender.getFullYear() + '-' + pad2(bulanKalender.getMonth() + 1);
         if (bulanParam === bulanSekarangDitampilkan) {
-          tandaiHadirDiGrid(data.records);
+          tandaiHadirDiGrid(riwayatCache[bulanParam] || []);
           gambarRingkasanBulan();
         }
       })
@@ -1100,6 +1126,14 @@
           $('riwayat-error').textContent = pesanKoneksi();
         }
       });
+  }
+
+  function ambilRiwayat(sesi, bulan) {
+    var nomor = nomorAbsen;
+    return apiGet({ action: 'riwayat', id_karyawan: sesi.id_karyawan, bulan: bulan }).then(function (data) {
+      if (!data.ok) throw new Error(data.error);
+      if (nomor === nomorAbsen && sesiMasih(sesi)) riwayatCache[bulan] = data.records;
+    });
   }
 
   function pad2(n) {
@@ -1218,6 +1252,9 @@
       });
     });
   }
+
+  // Cubit-zoom di Safari iPhone (touch-action di dasar.css menangani sisanya).
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
   mulai();
 })();

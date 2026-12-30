@@ -510,6 +510,66 @@ function terlihat(win, id) { return !$(win, id).classList.contains('tersembunyi'
     assert.ok(/cuti hari ini/i.test($(win, 'status-absen').textContent));
   });
 
+  await test_run('Hari baru: layar Absen langsung tampil kosong tanpa layar loading, lalu dikoreksi server', async function () {
+    var ls = makeLocalStorage();
+    await setupKaryawanBaru(buatDevice(ls), 'MBK001', '1234');
+    ls.setItem('absensi_mbaki_cache_status', JSON.stringify({ id_karyawan: 'MBK001', tanggal: '2026-07-29', status: { masuk: '08:00:00', pulang: '16:00:00' } }));
+    backend.doPost({ action: 'absen', id_karyawan: 'MBK001', tipe_absen: 'MASUK', lat: -7.6, lng: 110.8 }); // dari HP lain
+    var win = buatDevice(ls);
+    assert.ok($(win, 'layar-absen').classList.contains('aktif'));
+    assert.strictEqual($(win, 'jam-masuk').textContent, 'Belum');
+    await tick(8);
+    assert.strictEqual($(win, 'jam-masuk').textContent, '09.00');
+    assert.strictEqual($(win, 'btn-absen-pulang').disabled, false);
+  });
+
+  await test_run('Jawaban status yang basi tidak menghapus absen yang baru tercatat', async function () {
+    var ls = makeLocalStorage();
+    await setupKaryawanBaru(buatDevice(ls), 'MBK001', '1234');
+    var win = buatDevice(ls), asli = win.fetch, lepas;
+    await tick(8);
+    win.fetch = function (url, opts) {
+      var jawaban = asli(url, opts); // dihitung sekarang (belum masuk), dikirim belakangan
+      return url.indexOf('statusAbsen') === -1 ? jawaban : new Promise(function (r) { lepas = function () { r(jawaban); }; });
+    };
+    klik(win, 'btn-refresh-absen');
+    await tekanTombolAbsen(win, 'btn-absen-masuk');
+    klik(win, 'btn-sukses-ok');
+    lepas();
+    await tick(8);
+    assert.strictEqual($(win, 'jam-masuk').textContent, '09.00');
+    assert.strictEqual($(win, 'btn-absen-pulang').disabled, false);
+  });
+
+  await test_run('Lokasi dicari sejak konfirmasi terbuka; batal = tidak ada absen terkirim', async function () {
+    var win = buatDevice(), kali = 0, asli = win.navigator.geolocation.getCurrentPosition;
+    win.navigator.geolocation.getCurrentPosition = function (a, b) { kali++; asli(a, b); };
+    await setupKaryawanBaru(win, 'MBK001', '1234');
+    klik(win, 'btn-absen-masuk');
+    assert.strictEqual(kali, 1);
+    klik(win, 'btn-konfirmasi-batal');
+    await tick(8);
+    assert.strictEqual(backend.getSheetData('Absensi').length, 1);
+    klik(win, 'btn-absen-masuk');
+    klik(win, 'btn-konfirmasi-ya');
+    await tick(8);
+    assert.strictEqual(kali, 2); // tidak dicari dua kali untuk satu absen
+    assert.strictEqual(backend.getSheetData('Absensi').length, 2);
+  });
+
+  await test_run('Riwayat & Izin sudah disiapkan sebelum menunya dibuka', async function () {
+    backend.doPost({ action: 'ajukanIzin', id_karyawan: 'MBK001', tipe_izin: 'SAKIT', tanggal_mulai: '2026-08-05', tanggal_selesai: '2026-08-05', alasan: 'Demam' });
+    backend.doPost({ action: 'absen', id_karyawan: 'MBK001', tipe_absen: 'MASUK', lat: -7.6, lng: 110.8 });
+    var win = buatDevice();
+    await setupKaryawanBaru(win, 'MBK001', '1234');
+    await tick(12);
+    win.fetch = function () { return new Promise(function () {}); }; // server tidak menjawab lagi
+    klik(win, 'nav-pengajuan');
+    assert.strictEqual(win.document.querySelectorAll('.kartu-pengajuan').length, 1);
+    klik(win, 'nav-riwayat');
+    assert.strictEqual($(win, 'hitung-masuk').textContent, '1');
+  });
+
   console.log('');
   console.log(total - gagal + '/' + total + ' test e2e karyawan PASS');
   process.exit(gagal > 0 ? 1 : 0); // jam berjalan di aplikasi menahan proses tetap hidup

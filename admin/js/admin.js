@@ -9,6 +9,9 @@
   // selesai (Phase 0: perceived-loading, sama filosofi dgn js/app.js).
   var KUNCI_CACHE_PROFIL = 'absensi_mbaki_admin_cache_profil';
 
+  // Isi tab Hari Ini terakhir, digambar seketika lalu diperbarui dari server.
+  var KUNCI_CACHE_BERANDA = 'absensi_mbaki_admin_cache_beranda';
+
   // ============ STATE ============
   var daftarAdmin = [];
   var daftarKaryawanAktif = [];
@@ -76,7 +79,7 @@
     try { return JSON.parse(localStorage.getItem(KUNCI_SESI_ADMIN)); } catch (e) { return null; }
   }
   function simpanSesi(s) { localStorage.setItem(KUNCI_SESI_ADMIN, JSON.stringify(s)); }
-  function hapusSesi() { localStorage.removeItem(KUNCI_SESI_ADMIN); }
+  function hapusSesi() { nomorBeranda++; [KUNCI_SESI_ADMIN, KUNCI_CACHE_PROFIL, KUNCI_CACHE_BERANDA].forEach(function (k) { localStorage.removeItem(k); }); }
 
   function getCacheProfil() {
     try { return JSON.parse(localStorage.getItem(KUNCI_CACHE_PROFIL)); } catch (e) { return null; }
@@ -127,7 +130,8 @@
   // Sesi TIDAK otomatis dipercaya — selalu dicek ulang ke server (sama
   // filosofi dgn validasiSesi karyawan). Kalau Owner reset PIN atau ubah
   // izin/status admin ini, sesi lama otomatis mengikuti perubahan terbaru.
-  function validasiSesi(sesi) {
+  // muatUlang = data tab yang terbuka ikut diambil lagi (tombol muat ulang).
+  function validasiSesi(sesi, muatUlang) {
     var sudahTampilOptimis = $('admin-layar-dashboard').classList.contains('admin-layar-aktif');
     apiGet({ action: 'getDaftarAdmin' })
       .then(function (data) {
@@ -136,10 +140,9 @@
         var a = daftarAdmin.filter(function (x) { return x.id_admin === sesi.id_admin; })[0];
         if (!a || a.perlu_pin_baru || a.status.toLowerCase() !== 'aktif') {
           hapusSesi();
-          localStorage.removeItem(KUNCI_CACHE_PROFIL);
           muatDaftarUntukLogin();
         } else {
-          bukaDashboard(a, false);
+          bukaDashboard(a, sudahTampilOptimis && !muatUlang);
         }
       })
       .catch(function () { if (!sudahTampilOptimis) bukaDashboard(sesi, false); });
@@ -219,7 +222,8 @@
 
   $('admin-btn-keluar').addEventListener('click', function () {
     hapusSesi();
-    localStorage.removeItem(KUNCI_CACHE_PROFIL);
+    $('admin-hari-ini').innerHTML = '';
+    $('admin-papan').innerHTML = '';
     sesiAdmin = null;
     dashboardSiap = false;
     muatDaftarUntukLogin();
@@ -230,7 +234,7 @@
     var btn = this;
     janjiKaryawan = null;
     var sesi = getSesi();
-    if (sesi) validasiSesi(sesi); // sekaligus memuat ulang tab yang sedang dibuka
+    if (sesi) validasiSesi(sesi, true); // sekaligus memuat ulang tab yang sedang dibuka
     setTimeout(function () { btn.classList.remove('berputar'); }, 500);
   });
 
@@ -246,6 +250,8 @@
     $('admin-nama-aktif').textContent = sesiAdmin.nama;
     $('admin-role-aktif').textContent = LABEL_ROLE[sesiAdmin.role] || sesiAdmin.role;
 
+    var perluMuat = !optimis || !dashboardSiap; // sudah dimuat saat tampil dari cache
+
     // Sembunyikan tab yang bukan wewenang admin ini. "pin" (ganti PIN
     // sendiri) selalu tampil untuk siapa pun yg login.
     aturVisibilitasTab('beranda', bolehAkses('izin_lihat_rekap_gaji'));
@@ -257,11 +263,11 @@
     // Tab yang sedang dibuka dipertahankan, kecuali izinnya sudah dicabut.
     if (!document.querySelector('.admin-tab-item.aktif:not(.admin-tab-tersembunyi)')) {
       pindahTab(document.querySelector('.admin-tab-item:not(.admin-tab-tersembunyi)').getAttribute('data-tab'));
-    } else if (!optimis || !dashboardSiap) {
+    } else if (perluMuat) {
       muatDataTab(tabAktifSekarang);
     }
     dashboardSiap = true;
-    if (tabAktifSekarang !== 'pengajuan') muatAntreanPengajuan(); // angka di menu
+    if (perluMuat && tabAktifSekarang !== 'pengajuan') muatAntreanPengajuan(); // angka di menu
     tampilkanAdminLayar('admin-layar-dashboard');
   }
 
@@ -309,10 +315,23 @@
   var bulanPapan = null; // Date tanggal 1 bulan yang ditampilkan di papan
   var nomorBeranda = 0;  // respons lama diabaikan kalau bulan keburu diganti
 
+  function getCacheBeranda() {
+    try { return JSON.parse(localStorage.getItem(KUNCI_CACHE_BERANDA)); } catch (e) { return null; }
+  }
+
   function riwayatSemua(bulan) {
+    // Id karyawan dari kunjungan terakhir: riwayatnya diminta sekarang juga,
+    // tidak menunggu daftar karyawan selesai diambil.
+    var awal = {};
+    if (!daftarKaryawanAktif.length) {
+      ((getCacheBeranda() || {}).orang || []).forEach(function (o) {
+        awal[o.id] = apiGet({ action: 'riwayat', id_karyawan: o.id, bulan: bulan });
+        awal[o.id].catch(function () { });
+      });
+    }
     return muatDaftarKaryawanUntukFilter().then(function () {
       return Promise.all(daftarKaryawanAktif.map(function (k) {
-        return apiGet({ action: 'riwayat', id_karyawan: k.id_karyawan, bulan: bulan }).then(function (data) {
+        return (awal[k.id_karyawan] || apiGet({ action: 'riwayat', id_karyawan: k.id_karyawan, bulan: bulan })).then(function (data) {
           if (!data.ok) throw new Error(data.error);
           var perTanggal = {};
           data.records.forEach(function (r) {
@@ -320,7 +339,7 @@
             hari[r.tipe_absen] = r.waktu;
             if (r.status_lokasi === 'DILUAR_RADIUS') hari.luar = true;
           });
-          return { nama: k.nama, hari: perTanggal };
+          return { id: k.id_karyawan, nama: k.nama, hari: perTanggal };
         });
       }));
     });
@@ -333,20 +352,29 @@
     var bulanIni = isoTanggal(kini).substring(0, 7);
     var bulan = isoTanggal(bulanPapan).substring(0, 7);
     var nomor = ++nomorBeranda;
-    $('admin-beranda-tanggal').textContent = NAMA_HARI[kini.getDay()] + ', ' + kini.getDate() + ' ' + NAMA_BULAN[kini.getMonth()] + ' ' + kini.getFullYear();
+    var teksTanggal = NAMA_HARI[kini.getDay()] + ', ' + kini.getDate() + ' ' + NAMA_BULAN[kini.getMonth()] + ' ' + kini.getFullYear();
+    $('admin-beranda-tanggal').textContent = teksTanggal + ' · memperbarui...';
     $('admin-papan-bulan').textContent = NAMA_BULAN[bulanPapan.getMonth()] + ' ' + bulanPapan.getFullYear();
     $('admin-beranda-pesan').textContent = '';
+    var cache = getCacheBeranda();
+    if (!$('admin-hari-ini').children.length && cache && cache.tanggal === isoTanggal(kini) && bulan === bulanIni) {
+      gambarHariIni(cache.orang, cache.tanggal);
+      gambarPapan(cache.orang, bulan, cache.tanggal);
+    }
     if (!$('admin-hari-ini').children.length) $('admin-hari-ini').innerHTML = '<p class="sub">Memuat absensi...</p>';
 
     var untukHariIni = riwayatSemua(bulanIni);
     Promise.all([untukHariIni, bulan === bulanIni ? untukHariIni : riwayatSemua(bulan)])
       .then(function (hasil) {
         if (nomor !== nomorBeranda) return;
+        $('admin-beranda-tanggal').textContent = teksTanggal;
+        try { localStorage.setItem(KUNCI_CACHE_BERANDA, JSON.stringify({ tanggal: isoTanggal(kini), orang: hasil[0] })); } catch (e) { /* abaikan */ }
         gambarHariIni(hasil[0], isoTanggal(kini));
         gambarPapan(hasil[1], bulan, isoTanggal(kini));
       })
       .catch(function () {
         if (nomor !== nomorBeranda) return;
+        $('admin-beranda-tanggal').textContent = teksTanggal;
         if (!$('admin-hari-ini').querySelector('.orang')) $('admin-hari-ini').innerHTML = '';
         $('admin-beranda-pesan').textContent = pesanKoneksi();
       });
@@ -830,6 +858,9 @@
         kabari('PIN berhasil diganti.');
       });
   });
+
+  // Cubit-zoom di Safari iPhone (touch-action di dasar.css menangani sisanya).
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
   mulai();
 })();
