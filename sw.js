@@ -10,7 +10,7 @@
  */
 
 var AWALAN = 'absensi-mbaki-';
-var VERSI = AWALAN + 'v4';
+var VERSI = AWALAN + 'v5';
 
 var APP_SHELL = [
   './',
